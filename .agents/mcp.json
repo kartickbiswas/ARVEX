@@ -1,0 +1,58 @@
+{
+  "mcpServers": {
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp"
+    },
+    "deepwiki": {
+      "type": "http",
+      "url": "https://mcp.deepwiki.com/mcp"
+    },
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/readonly",
+      "headers": {
+        "X-MCP-Toolsets": "repos,issues,pull_requests,actions,code_security,secret_protection,dependabot"
+      }
+    },
+    "figma": {
+      "type": "http",
+      "url": "https://mcp.figma.com/mcp"
+    },
+    "mobile-mcp": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@mobilenext/mobile-mcp@1.0.21"
+      ],
+      "env": {
+        "MOBILEMCP_DISABLE_TELEMETRY": "1",
+        "DO_NOT_TRACK": "1"
+      }
+    },
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@0.0.87",
+        "--headless",
+        "--isolated",
+        "--browser",
+        "chrome",
+        "--block-service-workers",
+        "--timeout-action",
+        "10000",
+        "--timeout-navigation",
+        "60000"
+      ],
+      "env": {
+        "PLAYWRIGHT_MCP_HEADLESS": "1",
+        "PLAYWRIGHT_MCP_ISOLATED": "1",
+        "PLAYWRIGHT_MCP_BROWSER": "chrome",
+        "PLAYWRIGHT_MCP_BLOCK_SERVICE_WORKERS": "1"
+      }
+    }
+  }
+}

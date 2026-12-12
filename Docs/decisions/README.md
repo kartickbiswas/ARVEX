@@ -1,0 +1,46 @@
+# Architecture Decision Records
+
+Each significant decision gets a numbered record. Do not rewrite accepted decisions; supersede
+them with a new record and update the status.
+
+## Format
+
+```markdown
+# ADR NNNN — Title
+
+- Status: Proposed | Accepted | Superseded by ADR-XXXX | Rejected
+- Date: YYYY-MM-DD
+- Deciders: ...
+
+## Context
+What problem or force requires a decision.
+
+## Decision
+What was decided.
+
+## Consequences
+What becomes easier or harder; follow-up work.
+
+## Alternatives considered
+What was rejected and why.
+
+## Outstanding verification requirements
+What still needs research, owner input, or device validation.
+```
+
+An ADR status of **Accepted** means the owner approved the direction. It does not mean every
+library, version, metric, or provider named in the record has been technically verified. Unresolved
+implementation details stay explicit in the record.
+
+## Index
+
+| ID | Title | Status |
+| --- | --- | --- |
+| 0001 | Repository layout and agent configuration | Accepted |
+| 0002 | Initial architecture and modularization | Accepted |
+| 0003 | Dark design system and adaptive presentation | Accepted |
+| 0004 | Home information architecture | Accepted |
+| 0005 | Store initial scope | Accepted |
+| 0006 | Foreground-first Performance Center and Gaming Bar | Accepted |
+| 0007 | Persistence strategy | Accepted |
+| 0008 | Navigation strategy | Accepted (direction only; library/version unresolved) |

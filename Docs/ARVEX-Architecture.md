@@ -1,0 +1,375 @@
+# ARVEX — Architecture
+
+**Status:** Phase 0 architecture direction accepted. The Phase 1 shell, theme, navigation and
+shared components are implemented; no data layer exists yet. Some exact technical choices remain
+unresolved and are marked below.
+**Last updated:** 2026-12-12
+
+## 1. Scope
+
+This document records the approved architecture direction for ARVEX and the boundaries that Phase 1
+and the V1 modules must follow. Decisions are formalized in:
+
+- `Docs/decisions/0002-initial-architecture.md`
+- `Docs/decisions/0003-dark-design-system.md`
+- `Docs/decisions/0004-home-information-architecture.md`
+- `Docs/decisions/0005-store-initial-scope.md`
+- `Docs/decisions/0006-foreground-first-performance-and-gamingbar.md`
+- `Docs/decisions/0007-persistence-strategy.md`
+- `Docs/decisions/0008-navigation-strategy.md`
+
+“Accepted” below means owner-approved direction. It does not mean an unverified library, version,
+metric, or provider has been validated.
+
+## 2. Verified current state
+
+| Item | Value |
+| --- | --- |
+| Project root | `Android/` |
+| Modules | `:app` only |
+| Namespace / applicationId | `com.arvex.gaming` |
+| Language / UI | Kotlin 2.2.10, Jetpack Compose, Material 3 |
+| Build | Gradle 9.6.0 wrapper, AGP 9.5.3, JDK 25 daemon toolchain, Java 11 bytecode target |
+| SDK | `compileSdk` 37, `targetSdk` 37, `minSdk` 29 |
+| Entry point | `MainActivity` with a template `Greeting` composable |
+| Libraries | Compose BOM 2026.02.01, activity-compose, lifecycle-runtime-ktx, core-ktx, test deps |
+| Not present | Navigation, DI, Room, DataStore, networking, serialization, benchmarking |
+| Theme | Template purple Material colors, dynamic color enabled, light XML window theme |
+
+The app is still the Android Studio template. There is no application code to preserve beyond the
+module, package, and theme structure.
+
+## 3. Approved architecture summary
+
+- **One Gradle module (`:app`) initially**, organized by feature with package boundaries.
+- **Staged modularization**; no 12-module graph now.
+- **Manual dependency injection** via an `AppContainer`.
+- **Official Android navigation APIs**; exact library/version unresolved until verified.
+- **DataStore for settings**; Room only when structured game-library data justifies it.
+- **UI / domain / data separation** with dependency rules.
+- **Per-metric capability model** for device features.
+- **Foreground-first** performance and Gaming Bar behavior; no background monitoring by default.
+- **Dark-only V1 theme**, dynamic color disabled.
+- **Window-size-class adaptive navigation**.
+- **Local-first** where practical; no paid service required for core functionality.
+
+## 4. Modularization strategy
+
+### 4.1 Single module initially
+
+Keep `:app` as the only Gradle module for Phase 1. This keeps builds fast, configuration simple, and
+avoids resource-namespace overhead before there is code to isolate.
+
+Risk: package boundaries erode. Mitigation: package-by-feature, documented dependency rules, and
+review discipline.
+
+### 4.2 Package-by-feature structure
+
+```text
+com.arvex.gaming
+├── app/                     Application, MainActivity, navigation host, AppContainer
+├── core/
+│   ├── designsystem/        Theme, tokens, shared components
+│   ├── model/               Pure models (package first)
+│   ├── domain/              Use cases, repository contracts
+│   └── data/                Repositories, sources, mappers
+└── feature/
+    ├── home/
+    ├── gamespace/
+    ├── portal/
+    ├── store/
+    ├── tools/
+    ├── performance/
+    └── gamingbar/
+```
+
+`core/model` and `core/domain` are packages initially, not separate Gradle modules.
+
+### 4.3 Dependency direction rules
+
+- `feature/*` may depend on `core/*`.
+- `core/*` must not depend on `feature/*`.
+- Features must not import each other directly. Cross-feature behavior goes through a core contract
+  or the app shell.
+- UI must not call Android data sources directly; it talks to ViewModels/domain contracts.
+- Domain must not import Android framework classes.
+- Data implements domain contracts and isolates platform/vendor behavior.
+
+### 4.4 Staged extraction
+
+| Stage | Action | Trigger |
+| --- | --- | --- |
+| 0 | Single `:app` with package boundaries | Phase 1 |
+| 1 | Extract `:core:designsystem` | Theme/components stabilize and are reused broadly |
+| 2 | Extract `:core:domain` and `:core:data` | Repositories/use cases exist and test/build isolation helps |
+| 3 | Extract feature modules | Ownership, test scope, or build time justifies the Gradle cost |
+
+Do not extract modules merely to match a diagram. Record extraction decisions in a new ADR.
+
+## 5. Layer boundaries
+
+```text
+UI (Compose + ViewModel)
+        |
+        v
+Domain (use cases, models, contracts)
+        |
+        v
+Data (repositories, local sources, platform gateways)
+```
+
+### UI
+
+- Compose screens and reusable components.
+- One screen-level `ViewModel` producing an immutable `UiState`.
+- No direct `PackageManager`, `BatteryManager`, `MediaProjection`, file, or network access.
+- No business rules beyond presentation mapping.
+
+### Domain
+
+- Pure Kotlin models and use cases.
+- Repository and capability contracts.
+- Testable without Android.
+- Use cases only where logic is shared, complex, or independently tested; avoid a use-case class
+  for every trivial getter.
+
+### Data
+
+- Repository implementations.
+- Android/platform gateways (installed apps, telemetry, overlay, capture).
+- Local persistence (DataStore, later Room).
+- External app launch/intent resolution.
+- Mappers and error translation.
+
+## 6. Screen state and one-off events
+
+- Each screen exposes one immutable `UiState` plus explicit sub-states where needed.
+- `StateFlow` is exposed read-only; collect with `collectAsStateWithLifecycle`.
+- Model `Loading`, `Content`, `Empty`, `Error`, and capability `Unavailable` where applicable.
+- One-off effects (navigation, snackbar, permission request) use a consumable event channel/flow.
+  Never use a persistent Boolean flag that can replay after recomposition or configuration change.
+- Store transient input in `rememberSaveable` or the `ViewModel`; store only necessary state in
+  `SavedStateHandle`.
+- Handle process death explicitly for screen state that matters.
+
+Required dependencies for this model are declared in `app/build.gradle.kts`
+(`lifecycle-runtime-compose`, `lifecycle-runtime-ktx`, `lifecycle-viewmodel-compose`) and were
+verified in Stage 1.1. No screen uses them yet, because no screen has state to hold.
+
+## 7. Per-metric capability model
+
+Device capabilities vary independently. A single “all metrics available” flag is not acceptable.
+
+```kotlin
+sealed interface Capability<out T> {
+    data class Available<T>(val value: T) : Capability<T>
+    data class PermissionRequired(val permission: String) : Capability<Nothing>
+    data class Unsupported(val reason: String) : Capability<Nothing>
+    data class TemporarilyUnavailable(val reason: String) : Capability<Nothing>
+}
+```
+
+Example:
+
+```kotlin
+data class TelemetrySnapshot(
+    val memory: Capability<MemoryMetric>,
+    val battery: Capability<BatteryMetric>,
+    val storage: Capability<StorageMetric>,
+    val thermalStatus: Capability<ThermalStatus>,
+    val cpuUsage: Capability<CpuUsage>, // likely unavailable on many devices
+    val fps: Capability<FpsMetric>      // own-app metrics only unless verified
+)
+```
+
+Rules:
+
+- Every metric carries its own availability and reason.
+- No placeholder zero, fake graph, or estimated temperature.
+- Thermal status is not a temperature in °C.
+- CPU/GPU clock control is not offered.
+- Validation on real devices is required before claiming support.
+
+## 8. Dependency injection: AppContainer
+
+Use manual constructor injection:
+
+```kotlin
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+    val installedApps: InstalledAppsSource by lazy { AndroidInstalledAppsSource(appContext) }
+    val telemetry: TelemetrySource by lazy { AndroidTelemetrySource(appContext) }
+    val settings: SettingsRepository by lazy { DataStoreSettingsRepository(appContext) }
+}
+```
+
+- Create one container in the `Application`.
+- ViewModels receive dependencies through factories.
+- Services receive dependencies through the container; do not use a global mutable singleton.
+- Add Hilt/Koin only if the graph becomes demonstrably difficult to manage, with a new ADR.
+
+## 9. Navigation and state restoration
+
+- Exactly five top-level destinations: Home, Game Space, Portal, Store, Tools.
+- Use official Android navigation APIs; do not build a custom back stack.
+- Exact library and version are unresolved. Verify compatibility with Kotlin 2.2.10, Compose BOM
+  2026.02.01, and AGP 9.5.3 before adding a dependency.
+- Compact width: bottom navigation with five items. Game Space uses the compact label “Games”; the
+  destination title remains “Game Space.”
+- Medium/expanded width, or compact height: icon-only navigation rail using window size classes.
+  The rail is 56 dp in a compact-height window and 80 dp otherwise.
+- Preserve per-destination scroll/back-stack state when switching.
+- Support back navigation, predictive back where available, and state restoration.
+- Overlay/capture services are outside the navigation graph.
+- Deep links are deferred until Portal/Store routes exist.
+
+## 10. Persistence
+
+### DataStore
+
+Use DataStore initially for:
+
+- Application settings.
+- Gaming Bar configuration/position.
+- Small key/value state.
+
+### Room
+
+Introduce Room only when structured game-library data justifies it:
+
+- Game metadata cache.
+- Favorites/collections with relationships.
+- Usage history.
+- Wishlist queries.
+
+Do not add Room before a schema need exists. Do not store orders, transaction history, or payment
+data locally. Define schema and migration policy before shipping persisted user data.
+
+## 11. Background work and foreground services
+
+ARVEX is foreground-first.
+
+| Feature | Behavior |
+| --- | --- |
+| Performance Center | Samples while the relevant screen is visible. No background monitoring by default. |
+| Gaming Bar (in-app) | Works inside ARVEX without overlay permission. |
+| Gaming Bar (floating) | Optional; requires explicit `SYSTEM_ALERT_WINDOW` grant. |
+| Screen capture | Requires per-session `MediaProjection` consent and a foreground service with visible notification and stop action. |
+| Audio recording | Deferred. |
+| Persistent background operation | Not default. Requires explicit user action, a defensible foreground-service type, visible notification, and policy review. |
+
+Constraints:
+
+- Android 14+ enforces foreground-service types; declare the correct type and permission.
+- `POST_NOTIFICATIONS` is required on API 33+ for the notification drawer.
+- Handle permission revocation and process death without crashing.
+- Do not use `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` as a convenience.
+- WorkManager is not added for live telemetry; use it only for deferrable work if needed.
+
+## 12. Permissions and package visibility
+
+| Capability | Permission/approach | Policy note |
+| --- | --- | --- |
+| Installed games | Narrow `<queries>`; `LauncherApps`/package manager | Avoid `QUERY_ALL_PACKAGES` by default |
+| Recently Played (initial) | ARVEX-initiated launch tracking | No special permission |
+| Recently Played (future) | `PACKAGE_USAGE_STATS` special access | Requires user settings grant and policy review; unresolved |
+| Floating overlay | `SYSTEM_ALERT_WINDOW` | Special permission; revocable |
+| Screen capture | `MediaProjection` consent; `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MEDIA_PROJECTION` | Per-session consent; visible notification |
+| Notifications | `POST_NOTIFICATIONS` (API 33+) | Runtime permission |
+| Audio recording | `RECORD_AUDIO` | Deferred; requires consent |
+| Storage | MediaStore/SAF | No broad storage permission by default |
+
+- Request permissions in context with a rationale and a denial path.
+- Re-check permission state on resume.
+- Treat empty/partial package visibility as a valid state and explain it.
+- Do not add `QUERY_ALL_PACKAGES` without a documented, approved justification.
+
+## 13. Portal integration boundaries
+
+Portal detects and launches supported external apps/environments:
+
+- Emulator apps and supported platform launchers.
+- PC remote-play/streaming clients where installed.
+- Steam and PC sources only through supported installed clients.
+- Linux/desktop environments only through user-installed apps/VMs where the device supports them.
+
+Rules:
+
+- Prefer explicit intents/launcher activities; validate package/intent data.
+- Show Available / Setup required / Unsupported with a reason.
+- Do not bundle emulator cores, BIOS, ROMs, Steam SDK/runtime, Linux, or PC infrastructure.
+- Do not claim universal controller/streaming/Linux support.
+- The supported integration list is unresolved and requires research/device testing.
+
+## 14. Store commerce boundaries
+
+Initial scope (approved):
+
+- Catalog browsing.
+- Product categories.
+- Verifiable offer information.
+- Local wishlist.
+
+Deferred (blocked):
+
+- Checkout.
+- Orders/transaction history.
+- Gift-card redemption or sales.
+- In-game top-ups.
+- Game purchases.
+- DLC/expansions.
+- Subscriptions.
+
+Rules:
+
+- Do not represent an item as purchasable without a verified purchase route.
+- Do not fabricate prices, discounts, availability, or urgency.
+- Do not store payment data.
+- Provider, billing policy, partner agreements, tax, refunds, and regional availability are
+  unresolved.
+- No Store network layer or checkout architecture is approved yet.
+
+## 15. Testing and quality gates
+
+- Unit tests for ViewModels, domain logic, and mappers.
+- Compose UI tests for navigation, icon-only semantics, and key interactions.
+- Fakes for capability gateways; no real device dependency in unit tests.
+- Manual device testing for permissions, overlay, capture, and telemetry.
+- `assembleDebug`, `testDebugUnitTest`, and `lintDebug` must pass before a phase is considered done.
+- Benchmark/screenshot testing is deferred until tooling is approved; baseline performance should be
+  measured before major features.
+- Report actual results, including skipped tests and unavailable devices.
+
+## 16. Build and dependency risks
+
+| Risk | Mitigation |
+| --- | --- |
+| Old AndroidX versions vs. SDK 37/Compose BOM 2026.02.01 | Controlled dependency-alignment task; verify each addition |
+| Navigation/lifecycle-compose not present | Add only after library/version verification |
+| Release optimization/R8 unverified | Run `assembleRelease` in release-readiness work |
+| No signing config | Define before release |
+| Configuration cache/parallel builds | Verify new plugins are compatible |
+| Large icon/artwork lists | Plan image loading/caching before Game Space; no unapproved dependency |
+| Dynamic color/light theme | Replace with dark-only theme in Phase 1 |
+| Store network/provider | Do not build until commercial model is approved |
+
+## 17. Unresolved decisions
+
+1. Exact crimson brand value and accessible text accent.
+2. Exact navigation library and version.
+3. Dependency alignment scope/versions.
+4. Recently Played future Usage Access.
+5. Discover/Suggested content source and licensing.
+6. Store commercial provider and policy model.
+7. Background monitoring beyond foreground-first behavior.
+8. Real-device capability validation (telemetry, overlay, capture).
+9. Detailed Portal integration support list.
+10. Persistence schema and Room timing.
+11. Compact navigation label confirmation (approved “Games”, visual verification pending).
+12. Audio recording scope (deferred).
+
+## 18. Change control
+
+- Do not convert an unresolved item into an accepted decision without owner approval.
+- Record significant architecture changes in `Docs/decisions/`.
+- Do not modify Android source, XML, or Gradle files as part of documentation-only work.

@@ -1,0 +1,61 @@
+# ARVEX repository ignore rules.
+# Keep project configuration, source, documentation and assets tracked.
+# Never commit signing material, secrets, build output or machine-local paths.
+
+# --- Gradle / Android build output ---
+.gradle/
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+.kotlin/
+
+# --- Local Android configuration ---
+local.properties
+**/local.properties
+
+# --- Android Studio / IntelliJ local state ---
+# Shared settings such as compiler.xml, gradle.xml and runConfigurations.xml stay tracked.
+**/.idea/workspace.xml
+**/.idea/tasks.xml
+**/.idea/usage.statistics.xml
+**/.idea/shelf/
+**/.idea/caches/
+**/.idea/libraries/
+**/.idea/modules.xml
+**/.idea/navEditor.xml
+**/.idea/assetWizardSettings.xml
+**/.idea/deploymentTargetSelector.xml
+**/.idea/deploymentTargetDropDown.xml
+**/.idea/httpRequests/
+*.iml
+
+# --- Signing material and secrets ---
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+keystore.properties
+secrets.properties
+.env
+.env.*
+*.env
+
+# --- Operating system files ---
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# --- Editor and tool temporary files ---
+*~
+*.swp
+*.swo
+*.tmp
+*.bak
+.vscode/

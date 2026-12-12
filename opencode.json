@@ -1,0 +1,101 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [".pi/APPEND_SYSTEM.md"],
+  "mcp": {
+    "timeout": {
+      "startup": 60000,
+      "catalog": 60000
+    },
+    "servers": {
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp",
+        "oauth": false,
+        "timeout": {
+          "startup": 30000,
+          "catalog": 30000
+        }
+      },
+      "deepwiki": {
+        "type": "remote",
+        "url": "https://mcp.deepwiki.com/mcp",
+        "oauth": false,
+        "timeout": {
+          "startup": 30000,
+          "catalog": 30000
+        }
+      },
+      "github": {
+        "type": "remote",
+        "url": "https://api.githubcopilot.com/mcp/readonly",
+        "headers": {
+          "X-MCP-Toolsets": "repos,issues,pull_requests,actions,code_security,secret_protection,dependabot"
+        },
+        "timeout": {
+          "startup": 30000,
+          "catalog": 60000
+        }
+      },
+      "figma": {
+        "type": "remote",
+        "url": "https://mcp.figma.com/mcp",
+        "timeout": {
+          "startup": 30000,
+          "catalog": 60000
+        }
+      },
+      "mobile-mcp": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@mobilenext/mobile-mcp@1.0.21"
+        ],
+        "cwd": "D:\\ARVEX",
+        "environment": {
+          "MOBILEMCP_DISABLE_TELEMETRY": "1",
+          "DO_NOT_TRACK": "1"
+        },
+        "timeout": {
+          "startup": 180000,
+          "catalog": 180000
+        }
+      },
+      "playwright": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@playwright/mcp@0.0.87",
+          "--headless",
+          "--isolated",
+          "--browser",
+          "chrome",
+          "--block-service-workers",
+          "--timeout-action",
+          "10000",
+          "--timeout-navigation",
+          "60000"
+        ],
+        "cwd": "D:\\ARVEX",
+        "environment": {
+          "PLAYWRIGHT_MCP_HEADLESS": "1",
+          "PLAYWRIGHT_MCP_ISOLATED": "1",
+          "PLAYWRIGHT_MCP_BROWSER": "chrome",
+          "PLAYWRIGHT_MCP_BLOCK_SERVICE_WORKERS": "1"
+        },
+        "timeout": {
+          "startup": 180000,
+          "catalog": 180000
+        }
+      }
+    }
+  },
+  "permissions": [
+    {
+      "action": "playwright_browser_run_code_unsafe",
+      "resource": "*",
+      "effect": "deny"
+    }
+  ]
+}
