@@ -205,6 +205,16 @@ class AppContainer(context: Context) {
 
 - Create one container in the `Application`.
 - ViewModels receive dependencies through factories.
+
+**Implemented (Task 1.8F).** `app/ArvexApplication` sets `android:name` in the manifest and creates
+one `app/AppContainer` in `onCreate`, before any Activity exists. The container keeps
+`context.applicationContext`, so no Activity, ViewModel or UI object is stored and configuration
+changes cannot recreate the dependencies. It owns one `InstalledGameDiscovery`, one
+`DataStoreUserGameOverridesRepository` over the existing `Context.userGameOverridesDataStore`
+delegate (one DataStore per process, never a second instance), and one `GameLibraryRepository`.
+The only long-lived scope is `CoroutineScope(SupervisorJob() + Dispatchers.Default)`; there is no
+`GlobalScope` and no Activity-owned scope. ViewModels receive the container through their factory; this
+is not wired yet, because no screen consumes the library in Task 1.8F.
 - Services receive dependencies through the container; do not use a global mutable singleton.
 - Add Hilt/Koin only if the graph becomes demonstrably difficult to manage, with a new ADR.
 
@@ -414,6 +424,65 @@ without storage. They let the user correct false negatives (uncategorised games)
 **Manifest visibility.** The only package visibility declaration is the narrow launcher query:
 `MAIN` + `CATEGORY_LAUNCHER`. `QUERY_ALL_PACKAGES` is not present. Discovery still sees a subset of
 installed apps and must report empty or partial results honestly.
+
+### 12.2 Game library pipeline (Task 1.8F)
+
+One application-owned pipeline joins discovery and the persisted user decisions. It adds no UI, no
+navigation, no icon loading and no launching, and it does not change the precedence in §12.1.
+
+```text
+ArvexApplication -> AppContainer
+                      |-- InstalledGameDiscovery   (AndroidInstalledGameDiscovery)
+                      |-- UserGameOverridesRepository (DataStore, one instance)
+                      `-- GameLibraryRepository    (DefaultGameLibraryRepository)
+                                   `-> Flow<GameLibraryState>
+```
+
+**Contracts** (`core/domain`, pure Kotlin):
+
+- `InstalledGameDiscovery` is a `fun interface` with a synchronous `discover(overrides)`. The
+  Android implementation owns the single `PackageManager` query; callers run it off the main thread.
+- `GameLibraryRepository` exposes `val library: Flow<GameLibraryState>` and `fun refresh(): Unit`.
+  `refresh()` is not suspend, so a UI caller can request a scan without a coroutine.
+- `GameLibraryState` has four cases and no Android type.
+
+| State | Meaning |
+| --- | --- |
+| `Loading` | No scan result yet. The only state that means "not finished". |
+| `Content(games, excludedPackageCount, invalidMetadataCount)` | A completed scan. `games` may be empty; that is a valid library. Hidden packages are never in `games`. |
+| `DiscoveryFailed(reason)` | The scan could not run (`SECURITY_RESTRICTED` or `QUERY_FAILED`). |
+| `OverridesFailed` | The persisted decisions could not be read, so the library is unknown. It is never shown as empty. |
+
+**Integration.** `DefaultGameLibraryRepository` merges a refresh counter and the override flow:
+
+- `refresh()` increments a `MutableStateFlow<Long>`; `flatMapLatest` restarts the pipeline, so the
+  override flow is subscribed again and a failed read can recover.
+- Inside one run, `overridesRepository.overrides.conflate()` then `map { scan(it) }`. A burst of
+  decisions drops stale snapshots and scans only the newest one.
+- `scan` holds a `Mutex`, so two `PackageManager` calls never overlap, and runs `discover` on
+  `Dispatchers.IO` through `withContext`. Cancellation cannot stop a binder call that is already
+  running, so the next scan waits for the previous one to return.
+- `stateIn(scope = applicationScope, started = WhileSubscribed(5000), initialValue = Loading)`. The
+  scope is the application scope; the flow stops scanning 5 s after the last collector leaves and
+  starts again on the next collection. `refresh()` keeps its value while nobody observes, so the
+  next collection still scans. There is no polling, WorkManager, service or timer.
+- Before emitting, `scan` calls `ensureActive()`, so a replaced scan never overwrites a newer
+  state. The newest snapshot always produces the final state; an older result may appear first.
+
+**Errors.** A `GameDiscoveryResult.Failed` becomes `DiscoveryFailed(reason)`. A scan that throws a
+non-cancellation exception becomes `DiscoveryFailed(QUERY_FAILED)`; it is never an empty `Content`.
+A read error from the override store becomes `OverridesFailed` and ends that pipeline run; the next
+`refresh()` restarts the run. Cancellation is always rethrown and never reported as a failure.
+
+**Measurements (Nothing A069, Android 17 / API 37, 2026-12-12).** One instrumented run collected the
+real container flow: the first `Content` arrived 645 ms after collection started, with 3 games, 94
+excluded packages, 0 invalid metadata and 0 stored overrides. `refresh()` returned the same 3 games
+and 94 excluded packages. The three known games were present with real launcher components and
+`AVAILABLE` availability. Only 80 instrumented tests ran, all passing; no duplicate package was
+found. `MATCH_DISABLED_COMPONENTS` was kept unchanged: the earlier measurement (576 activities / 97
+packages versus 89 activities / 88 packages without the flag) showed that the mapper has to group
+far more activities, but the flag is the only way to report a disabled game as `DISABLED`. Scan time
+was not compared with and without the flag, so no saving is claimed. This is one device only.
 
 ## 13. Portal integration boundaries
 

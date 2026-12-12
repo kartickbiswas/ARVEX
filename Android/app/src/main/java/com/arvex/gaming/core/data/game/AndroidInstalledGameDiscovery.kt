@@ -6,6 +6,7 @@ import android.content.pm.ResolveInfo
 import com.arvex.gaming.core.domain.GameAllowlist
 import com.arvex.gaming.core.domain.GameDiscoveryFailure
 import com.arvex.gaming.core.domain.GameDiscoveryResult
+import com.arvex.gaming.core.domain.InstalledGameDiscovery
 import com.arvex.gaming.core.model.PackageName
 import com.arvex.gaming.core.model.UserGameOverrides
 
@@ -28,7 +29,7 @@ import com.arvex.gaming.core.model.UserGameOverrides
 class AndroidInstalledGameDiscovery(
     private val packageManager: PackageManager,
     allowlist: GameAllowlist = GameAllowlist.Empty,
-) {
+) : InstalledGameDiscovery {
     private val mapper = LauncherGameMapper(allowlist)
 
     /**
@@ -39,8 +40,8 @@ class AndroidInstalledGameDiscovery(
      * @throws nothing. Query failures become [GameDiscoveryResult.Failed]; unusable package
      *   metadata is counted, not thrown.
      */
-    fun discover(
-        overrides: Map<PackageName, UserGameOverrides> = emptyMap(),
+    override fun discover(
+        overrides: Map<PackageName, UserGameOverrides>,
     ): GameDiscoveryResult {
         val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val resolved = try {

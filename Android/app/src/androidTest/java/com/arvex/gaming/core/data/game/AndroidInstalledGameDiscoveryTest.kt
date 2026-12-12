@@ -43,7 +43,7 @@ class AndroidInstalledGameDiscoveryTest {
         val result = AndroidInstalledGameDiscovery(
             packageManager = packageManager,
             allowlist = GameAllowlist.Empty,
-        ).discover()
+        ).discover(emptyMap())
 
         assertTrue("the scan must not fail", result is GameDiscoveryResult.Discovered)
         val discovered = result as GameDiscoveryResult.Discovered
