@@ -284,7 +284,7 @@ Constraints:
 - Treat empty/partial package visibility as a valid state and explain it.
 - Do not add `QUERY_ALL_PACKAGES` without a documented, approved justification.
 
-### 12.1 Game discovery and classification (Task 1.8C)
+### 12.1 Game discovery and classification (Tasks 1.8C–1.8D)
 
 The permanent foundation is split into three layers:
 
@@ -302,6 +302,41 @@ PackageManager            GameClassifier               repository / ViewModel
   `GameAvailability`, `GameClassificationSource`, `UserOverrideState`, `UserGameOverrides`,
   `GameLaunchComponent` and `Game`. No `ApplicationInfo`, `ResolveInfo`, `Drawable` or `Bitmap`
   appears in the domain.
+
+**Discovery implementation (Task 1.8D).**
+
+- `core/data/game/AndroidInstalledGameDiscovery` owns the one `PackageManager` call. It queries
+  `MAIN` + `CATEGORY_LAUNCHER` with `MATCH_DISABLED_COMPONENTS`, so a disabled app can be reported
+  as `DISABLED` instead of disappearing. It makes no per-package lookup: each `ResolveInfo`
+  already carries its `ActivityInfo` and `ApplicationInfo`, so an app removed after the query
+  cannot break the scan.
+- `AndroidCategoryMapping` maps every `ApplicationInfo.CATEGORY_*` constant to `GameCategory`; an
+  unknown or future integer maps to `UNDEFINED`. Android constants stay in this data-layer file.
+- `LauncherGameMapper` is pure Kotlin. It copies values into `LauncherAppSnapshot`, groups by
+  package, and returns one library entry per package:
+  - choose an enabled activity first, then the lexicographically smallest fully qualified class
+    name; input order never matters;
+  - trim the localized label and fall back to the last package segment when it is missing or
+    blank;
+  - mark `DISABLED` when the app or chosen activity is disabled, and
+    `LAUNCH_TARGET_MISSING` when the component cannot be represented;
+  - count a package with an invalid identifier as invalid metadata and continue the scan;
+  - pass every category, including `UNDEFINED`, to `GameClassifier`. Nothing is filtered before
+    classification, so the allowlist and user overrides can still find a game.
+- Games are sorted by display name (root locale, case-insensitive) then package name.
+- `GameDiscoveryResult` distinguishes `Discovered(games, excludedPackageCount,
+  invalidMetadataCount)` from `Failed(SECURITY_RESTRICTED | QUERY_FAILED)`. A successful empty scan
+  is valid; a failed query never becomes an empty successful library. Invalid per-package metadata
+  is counted, not thrown.
+- Device evidence (Nothing A069, Android 17, 2026-12-12): one scan returned 3 games, 94 excluded
+  packages and 0 invalid entries. The three known games were found with their localized labels
+  (`Among Us`, `Wuthering Waves`, `Silver Palace`), real launcher components and `GAME` category.
+  Measured query behaviour on that device: flags `0` returned 89 activities / 88 packages (6 with a
+  disabled component); `MATCH_DISABLED_COMPONENTS` returned 576 activities / 97 packages (32 with a
+  disabled component). The mapper keeps one entry per package, so only 97 candidates reach
+  classification. The flag is kept so a disabled game is reported as `DISABLED` instead of
+  disappearing. This is one device only.
+- Not part of this layer: persistence, icons, launching, User overrides storage, UI and Home.
 
 **Precedence (highest first):**
 
