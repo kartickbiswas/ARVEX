@@ -5,8 +5,6 @@ import com.arvex.gaming.core.domain.GameClassifier
 import com.arvex.gaming.core.domain.GameAllowlist
 import com.arvex.gaming.core.domain.GameDiscoveryResult
 import com.arvex.gaming.core.model.Game
-import com.arvex.gaming.core.model.GameAvailability
-import com.arvex.gaming.core.model.GameLaunchComponent
 import com.arvex.gaming.core.model.PackageName
 import com.arvex.gaming.core.model.UserGameOverrides
 import java.util.Locale
@@ -36,27 +34,18 @@ internal class LauncherGameMapper(
         val games = mutableListOf<Game>()
 
         snapshots.groupBy { it.packageName }.forEach { (rawPackage, candidates) ->
-            val packageName = try {
-                PackageName(rawPackage)
-            } catch (exception: IllegalArgumentException) {
+            val packageName = safePackageNameOrNull(rawPackage) ?: run {
                 invalid++
                 return@forEach
             }
 
-            val chosen = candidates.minWithOrNull(
-                compareBy<LauncherAppSnapshot> { !it.applicationEnabled || !it.activityEnabled }
-                    .thenBy { it.activityName },
-            ) ?: run {
+            val chosen = candidates.minWithOrNull(launcherActivityPreference) ?: run {
                 invalid++
                 return@forEach
             }
 
             val component = chosen.launchComponentOrNull(packageName)
-            val availability = when {
-                !chosen.applicationEnabled || !chosen.activityEnabled -> GameAvailability.DISABLED
-                component == null -> GameAvailability.LAUNCH_TARGET_MISSING
-                else -> GameAvailability.AVAILABLE
-            }
+            val availability = chosen.availability(packageName)
             val override = overrides[packageName] ?: UserGameOverrides()
 
             val classification = GameClassifier.classify(
@@ -70,7 +59,7 @@ internal class LauncherGameMapper(
             when (classification) {
                 is GameClassification.Game -> games += Game(
                     packageName = packageName,
-                    displayName = displayNameFor(chosen, packageName),
+                    displayName = gameDisplayName(chosen.label, packageName),
                     launchComponent = component,
                     category = chosen.category,
                     classificationSource = classification.source,
@@ -90,22 +79,5 @@ internal class LauncherGameMapper(
             excludedPackageCount = excluded,
             invalidMetadataCount = invalid,
         )
-    }
-
-    /**
-     * A blank or whitespace activity name cannot be launched, and [GameLaunchComponent] would reject
-     * it. Returning `null` records the missing target instead of failing the whole scan.
-     */
-    private fun LauncherAppSnapshot.launchComponentOrNull(
-        packageName: PackageName,
-    ): GameLaunchComponent? {
-        if (activityName.isBlank() || activityName.any(Char::isWhitespace)) return null
-        return GameLaunchComponent(packageName = packageName, activityName = activityName)
-    }
-
-    /** Localized label, trimmed; falls back to the last package segment when it is missing. */
-    private fun displayNameFor(snapshot: LauncherAppSnapshot, packageName: PackageName): String {
-        val trimmed = snapshot.label?.trim().orEmpty()
-        return trimmed.ifEmpty { packageName.value.substringAfterLast('.') }
     }
 }

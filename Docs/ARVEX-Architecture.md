@@ -1,8 +1,9 @@
 # ARVEX — Architecture
 
-**Status:** Phase 0 architecture direction accepted. The Phase 1 shell, theme, navigation and
-shared components are implemented; no data layer exists yet. Some exact technical choices remain
-unresolved and are marked below.
+**Status:** Phase 0 architecture direction accepted. The Phase 1 shell, theme, navigation, shared
+components, the persistence layer and the installed-game library (including the Game Space screen)
+are implemented. Remaining V1 modules (Home game integration, Portal, Store, Performance Center,
+Gaming Bar) are not started. Some exact technical choices remain unresolved and are marked below.
 **Last updated:** 2026-12-12
 
 ## 1. Scope
@@ -31,13 +32,38 @@ metric, or provider has been validated.
 | Language / UI | Kotlin 2.2.10, Jetpack Compose, Material 3 |
 | Build | Gradle 9.6.0 wrapper, AGP 9.5.3, JDK 25 daemon toolchain, Java 11 bytecode target |
 | SDK | `compileSdk` 37, `targetSdk` 37, `minSdk` 29 |
-| Entry point | `MainActivity` with a template `Greeting` composable |
-| Libraries | Compose BOM 2026.02.01, activity-compose, lifecycle-runtime-ktx, core-ktx, test deps |
-| Not present | Navigation, DI, Room, DataStore, networking, serialization, benchmarking |
-| Theme | Template purple Material colors, dynamic color enabled, light XML window theme |
+| Entry point | `MainActivity` → `ArvexTheme` → `ArvexRoot` → `ArvexAdaptiveNavigation` |
+| Libraries | Compose BOM 2026.02.01, activity-compose, navigation-compose 2.9.8, lifecycle 2.9.4, DataStore Preferences 1.3.0, kotlinx-coroutines 1.9.0, core-ktx, test deps |
+| Present | Navigation, manual DI, DataStore persistence, installed-game discovery, Game Space UI |
+| Not present | Room, networking, serialization, benchmarking, Hilt/Koin, image-loading libraries |
+| Theme | Dark-only `ARVEXTheme` (ADR 0003): no light scheme, no `darkTheme` switch, no dynamic color |
+| Permissions | None declared in the manifest; discovery uses a narrow launcher query only |
+| Git | `master` at `dcd5007` plus the current uncommitted feature work; no remote pushes authorized |
 
-The app is still the Android Studio template. There is no application code to preserve beyond the
-module, package, and theme structure.
+Navigation is real: `ArvexAdaptiveNavigation` owns the only `Scaffold` and switches between bottom-bar,
+rail and drawer presentations by window size class. `ArvexNavHost` maps the five top-level
+destinations. Home, Game Space, Portal, Store and Tools are separate feature packages; Portal, Store
+and Tools are still honest placeholders.
+
+Dependency injection is manual and single-instance: `ArvexApplication` creates one `AppContainer`, which
+owns the application `CoroutineScope`, the discovery source, the DataStore-backed override repository,
+the game library repository, the add-game candidate source and the launcher-icon cache. There is no
+second container and no DI framework.
+
+Persistence is DataStore Preferences only. `DataStoreUserGameOverridesRepository` stores the user's
+add/hide decisions as two package sets over one `Context.userGameOverridesDataStore` delegate. No Room
+database exists.
+
+The installed-game library is implemented end to end: `AndroidInstalledGameDiscovery` performs the
+single `ACTION_MAIN` + `CATEGORY_LAUNCHER` query (with `MATCH_DISABLED_COMPONENTS`),
+`GameClassifier` applies the approved precedence (user-hidden → user-added → `CATEGORY_GAME` → curated
+allowlist → not a game), and `DefaultGameLibraryRepository` exposes the result as an observable
+`GameLibraryState`. The curated allowlist is deliberately unseeded.
+
+Game Space (`feature/gamespace/`) is the first feature to consume that pipeline: a ViewModel maps the
+four library phases into one immutable UI state, and the screen renders a responsive artwork grid with
+search, sort, availability filter, hide and add-game actions. Launcher icons are read off the main
+thread and cached in a bounded LRU; artwork never enters the domain model.
 
 ## 3. Approved architecture summary
 
@@ -483,6 +509,63 @@ found. `MATCH_DISABLED_COMPONENTS` was kept unchanged: the earlier measurement (
 packages versus 89 activities / 88 packages without the flag) showed that the mapper has to group
 far more activities, but the flag is the only way to report a disabled game as `DISABLED`. Scan time
 was not compared with and without the flag, so no saving is claimed. This is one device only.
+
+### 12.3 Game Space UI (Task 1.8G)
+
+Game Space is the consumer of §12.2. It adds presentation, icon loading and the two user actions the
+pipeline already supported; it does not add a second discovery path, a launch path or new storage.
+
+```text
+GameSpaceRoute (feature/gamespace)
+  |-- AppContainer.gameLibrary     -> GameLibraryRepository (unchanged)
+  |-- AppContainer.userGameOverrides -> UserGameOverridesRepository (unchanged)
+  |-- AppContainer.gameCandidates  -> AndroidGameCandidateSource
+  `-- AppContainer.gameIcons       -> AndroidGameIconProvider
+                |
+                v
+        GameSpaceViewModel -> GameSpaceUiState -> GameSpaceScreen (stateless)
+```
+
+**Layering.** `GameIconProvider` returns `android.graphics.Bitmap`, so its contract lives in
+`core/data/game`, not `core/domain`. `GameCandidateSource` is pure Kotlin and therefore lives in
+`core/domain`. `Game` still carries no artwork and no `Bitmap`, and `navigation/` imports only
+`GameSpaceRoute`.
+
+**Add-game candidates reuse the library query.** `AndroidGameCandidateSource` calls the same
+`LauncherAppQuery` and the same `LauncherAppRules` as discovery: one `ACTION_MAIN` +
+`CATEGORY_LAUNCHER` query, the same visibility limits, the same representative-activity choice. It
+filters to packages with a usable launch target that are not already in the library, and permanently
+excludes ARVEX's own package. An app may be offered again after being hidden, because
+`UserGameOverridesRepository.add` clears a hidden decision. No package visibility is widened.
+
+**Icons.** `AndroidGameIconProvider` reads and rasterises icons on `Dispatchers.IO`, caps each icon at
+192 px, and keeps at most 48 in an access-ordered LRU. Concurrent requests for one package share a
+single in-flight load through a `CompletableDeferred`; a cancelled load is never cached as "no icon".
+Artwork is loaded per tile with `produceState` in `rememberGameArtwork`, so a late icon recomposes one
+tile instead of the screen state. A missing icon is normal and renders the approved fallback artwork.
+
+**State.** `GameSpaceUiState` is immutable and flat: `phase`, visible `games`, unfiltered
+`discoveredCount`, the `query`/`sortOrder`/`filter` controls, and an optional message. Because
+`discoveredCount` is unfiltered, the screen distinguishes a genuinely empty library from a search with
+no matches; a failure is a third, separate phase. Messages carry an enum plus a game name, so the
+ViewModel holds no `Context` and no resource id. Search, filter and sort are pure functions over the
+game list and are unit-tested; no keystroke triggers a rescan.
+
+**Layout and accessibility.** `ArvexScreenScaffold(horizontalPadding = 0.dp, scrollable = false)` hosts
+a fixed header column (title, count, search field, filter chips and sort control) above a
+`LazyVerticalGrid` capped at 1200 dp, with 3 / 4 / 6 columns on compact / medium / expanded widths.
+Both read one `horizontalPadding` value, so every element sits on the same left edge. Keeping the
+header out of the grid is deliberate: a `LazyVerticalGrid` clips its content, so a full-span item whose
+child is wider than the cell paints a clipped fragment at the window edge. Tiles are artwork-only
+`ArvexIconTile`s whose content description is "Manage <game name>", every action keeps a 48 dp target,
+and the selected filter chip is marked with a check glyph as well as a fill, so state is never conveyed
+by colour alone. The app shell still owns the only `Scaffold`; feedback after add/hide is an inline
+dismissible bar, not a second snackbar host.
+
+**Verified (Nothing A069, Android 17 / API 37, 2026-12-12).** 137 host unit tests and 111 instrumented
+tests pass, including a device run of the real `GameSpaceRoute` that displayed the games the container
+pipeline produced, and a screen capture showing real launcher icons for the three installed games. No
+performance claim is made for `LazyVerticalGrid` beyond it being the virtualised list API.
 
 ## 13. Portal integration boundaries
 

@@ -29,6 +29,66 @@
     <string name="home_featured_title">Your library, in one place</string>
     <string name="home_featured_message">Your most recent ARVEX launch will be featured here.</string>
 
+    <!-- Game Space. Counts are grammatical: one game, three games. -->
+    <string name="gamespace_title">Game Space</string>
+    <plurals name="gamespace_game_count">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
+    <string name="gamespace_count_supporting">Seen by ARVEX through the launcher</string>
+    <string name="gamespace_add_games">Add games</string>
+    <string name="gamespace_refresh">Refresh</string>
+    <string name="gamespace_manage_hint">Tap a game to manage it.</string>
+    <string name="gamespace_manage_game">Manage %1$s</string>
+
+    <string name="gamespace_search_placeholder">Search games</string>
+    <string name="gamespace_clear_search">Clear search</string>
+
+    <string name="gamespace_filter_all">All</string>
+    <string name="gamespace_filter_available">Available</string>
+    <string name="gamespace_filter_unavailable">Unavailable</string>
+
+    <string name="gamespace_sort_description">Sort by name</string>
+    <string name="gamespace_sort_az">A–Z</string>
+    <string name="gamespace_sort_za">Z–A</string>
+
+    <string name="gamespace_loading">Looking for installed games…</string>
+
+    <string name="gamespace_empty_title">No supported games found</string>
+    <string name="gamespace_empty_message">ARVEX can only see apps that have a launcher entry. A game that hides its launcher entry stays invisible here.</string>
+    <string name="gamespace_empty_action">Scan again</string>
+
+    <string name="gamespace_no_matches_title">No games match</string>
+    <string name="gamespace_no_matches_message">Nothing in your library matches the current search and filter.</string>
+    <string name="gamespace_no_matches_action">Clear search</string>
+
+    <string name="gamespace_discovery_failed_title">Games could not be discovered</string>
+    <string name="gamespace_discovery_failed_message">Android did not return the installed apps this time. Your library is unchanged, not empty.</string>
+    <string name="gamespace_discovery_restricted_message">Android restricted the list of installed apps. Your library is unchanged, not empty.</string>
+    <string name="gamespace_discovery_failed_action">Try again</string>
+
+    <string name="gamespace_overrides_failed_title">Saved games could not be loaded</string>
+    <string name="gamespace_overrides_failed_message">The games you added or hid could not be read, so the library cannot be shown accurately.</string>
+    <string name="gamespace_overrides_failed_action">Retry</string>
+
+    <string name="gamespace_actions_message">ARVEX does not launch games yet. Hiding a game removes it from this library; it stays installed on this device.</string>
+    <string name="gamespace_hide_title">Hide %1$s?</string>
+    <string name="gamespace_actions_hide">Hide from library</string>
+    <string name="gamespace_cancel">Cancel</string>
+    <string name="gamespace_close">Close</string>
+
+    <string name="gamespace_add_dialog_title">Add a game</string>
+    <string name="gamespace_add_dialog_message">Choose an installed app to add to your library.</string>
+    <string name="gamespace_add_dialog_empty">Every app with a launcher entry is already in your library.</string>
+    <string name="gamespace_add_dialog_failed">Installed apps could not be read this time.</string>
+    <string name="gamespace_add_action">Add</string>
+    <string name="gamespace_retry">Try again</string>
+
+    <string name="gamespace_message_added">%1$s was added to your library.</string>
+    <string name="gamespace_message_hidden">%1$s was hidden from your library.</string>
+    <string name="gamespace_message_failed">That change could not be saved.</string>
+    <string name="gamespace_message_dismiss">Dismiss</string>
+
     <!-- Design-system components. Runtime text is passed by the caller; these are the built-in
          words plus preview-only content. Preview strings are never shown in the app. -->
     <string name="component_metric_source">Source: %1$s</string>
