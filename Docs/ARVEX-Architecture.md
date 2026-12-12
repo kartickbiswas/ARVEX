@@ -245,6 +245,47 @@ Introduce Room only when structured game-library data justifies it:
 Do not add Room before a schema need exists. Do not store orders, transaction history, or payment
 data locally. Define schema and migration policy before shipping persisted user data.
 
+### 10.1 User game overrides (Task 1.8E)
+
+- **Storage:** AndroidX Preferences DataStore `1.3.0` in `user_game_overrides.preferences_pb`.
+  No Room, SQLite, JSON, custom file format or network. One application-owned instance is created
+  by the `Context.userGameOverridesDataStore` property delegate and must be read from an
+  application context. Two active DataStore instances for the same file are an error.
+- **Shape:** two separate `Set<String>` preferences:
+  - `user_added_game_packages`
+  - `user_hidden_game_packages`
+
+  Each value is a validated package name. The repository maps them to
+  `Map<PackageName, UserGameOverrides>`; no new persisted model exists and no package inventory is
+  stored.
+- **Repository:** `core/domain/UserGameOverridesRepository` exposes
+  `overrides: Flow<Map<PackageName, UserGameOverrides>>`, `add`, `hide`, `remove` and `clear`.
+  `DataStoreUserGameOverridesRepository` implements it. Classification stays in
+  `GameClassifier`; the repository stores decisions only.
+- **Atomic writes:** every operation is one DataStore `edit` block:
+  - add: add to added, remove from hidden;
+  - hide: add to hidden, remove from added;
+  - remove: remove from both;
+  - clear: remove both keys.
+
+  DataStore serialises `edit`, so concurrent writes cannot overwrite each other. Adding or hiding
+  the same package twice does not create duplicates.
+- **Precedence is unchanged:** hidden > added > `CATEGORY_GAME` > allowlist > not a game. A package
+  present in both stored sets is reported with both flags; `UserGameOverrides.effective` and the
+  classifier resolve it to hidden.
+- **Errors:** read errors are thrown by the flow; write errors are thrown by the suspend function.
+  Nothing is swallowed. Invalid strings found in storage (for example after a manual edit) are
+  ignored on read and never crash a collector.
+- **Corruption policy:** `ReplaceFileCorruptionHandler` returns empty preferences only when
+  DataStore reports a `CorruptionException` (an unreadable file). Valid data is never cleared, and
+  no periodic rewrite happens. A corrupt file cannot be parsed, so replacing it lets the app recover
+  instead of failing forever.
+- **Lifecycle and privacy:** the data stays on the device, is never uploaded or logged as a set, and
+  is not exposed outside the app. No internet or broad package visibility permission is added.
+  Persisted decisions are not removed when an app is uninstalled; discovery decides whether a
+  stored package currently has a launch target.
+- **Not implemented:** UI controls, ViewModel wiring, Game Space, icons and launching.
+
 ## 11. Background work and foreground services
 
 ARVEX is foreground-first.
