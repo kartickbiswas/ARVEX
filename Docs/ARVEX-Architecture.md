@@ -284,6 +284,61 @@ Constraints:
 - Treat empty/partial package visibility as a valid state and explain it.
 - Do not add `QUERY_ALL_PACKAGES` without a documented, approved justification.
 
+### 12.1 Game discovery and classification (Task 1.8C)
+
+The permanent foundation is split into three layers:
+
+```text
+discovery (Android)  ->  classification (pure Kotlin)  ->  library state (later)
+PackageManager            GameClassifier               repository / ViewModel
+```
+
+- **Discovery** will query launcher activities only:
+  `Intent(ACTION_MAIN).addCategory(CATEGORY_LAUNCHER)` with `queryIntentActivities()`. It maps
+  Android metadata into domain values and never decides what a game is.
+- **Classification** is `core/domain/GameClassifier`, a pure object with no `Context`,
+  `PackageManager`, file, network, database or preference access. Unit tests run on the host JVM.
+- **Domain types** live in `core/model`: `PackageName` (validated value class), `GameCategory`,
+  `GameAvailability`, `GameClassificationSource`, `UserOverrideState`, `UserGameOverrides`,
+  `GameLaunchComponent` and `Game`. No `ApplicationInfo`, `ResolveInfo`, `Drawable` or `Bitmap`
+  appears in the domain.
+
+**Precedence (highest first):**
+
+1. **User hidden** — excluded, even when Android marks the app `CATEGORY_GAME` or the allowlist
+   contains it.
+2. **User added** — included when the app has a launcher activity, even with an undefined category.
+   An app with no launcher target cannot be added.
+3. **Android `CATEGORY_GAME`** — high-confidence automatic signal.
+4. **Curated allowlist** — fallback for verified games that omit the category.
+5. Otherwise the app is not a game.
+
+**Conflicting overrides:** storage keeps two independent sets (added, hidden). `UserGameOverrides`
+resolves a package in both sets to `HIDDEN`, and the classifier tests this rule. Persistence, UI
+controls and the repository are not part of Task 1.8C.
+
+**Why `CATEGORY_GAME` alone is insufficient.** `ApplicationInfo.category` is optional. A Task 1.8B
+probe on one device (Nothing A069, Android 17 / API 37) found 56 visible third-party launchable
+apps, of which only **3 declared `CATEGORY_GAME` (5.4 %)** and **26 declared no category
+(46.4 %)**. All three known games on that device were categorised correctly, so the signal looked
+precise on that sample; recall is unproven, because an uncategorised game is indistinguishable from
+an uncategorised non-game. This is one device only. The signal is therefore automatic but not
+sufficient.
+
+**Curated allowlist.** `core/domain/GameAllowlist` is a validated, duplicate-free set of package
+names, versioned with the app. It is curated and incomplete: absence proves nothing, and a package
+is added only after verification. The list starts empty; seeding it with known games needs explicit
+approval. Emulator front-ends, streaming clients and stores must never be added. There is no remote
+list and no update service.
+
+**User overrides.** Added and hidden decisions are domain input, so classification is testable
+without storage. They let the user correct false negatives (uncategorised games) and false positives
+(bad category data). No DataStore, Room or UI is implemented yet.
+
+**Manifest visibility.** The only package visibility declaration is the narrow launcher query:
+`MAIN` + `CATEGORY_LAUNCHER`. `QUERY_ALL_PACKAGES` is not present. Discovery still sees a subset of
+installed apps and must report empty or partial results honestly.
+
 ## 13. Portal integration boundaries
 
 Portal detects and launches supported external apps/environments:
