@@ -2,8 +2,9 @@
 
 **Status:** Product direction approved on 2026-12-13. The app shell, theme, navigation, shared
 components, Game Space library, favorites, and native Android game launching and management are
-**implemented and approved through Task 1.8K** (2026-12-13). All other product features
-below are approved direction unless the section says otherwise; none is implemented yet.
+**implemented and approved through Task 1.8K** (2026-12-13), and Task 2.1 game activity tracking is
+implemented and under review. All other product features below are approved direction unless the
+section says otherwise; none is implemented yet.
 **Last updated:** 2026-12-13
 
 Every feature must satisfy the platform constraints in `ARVEX-Technical-Constraints.md` and the
@@ -104,6 +105,8 @@ deferred.
 ### Acceptance criteria
 
 - Search, filter, sort, selected platform, and grid scroll survive a launch and return.
+- Sorting by “Recently launched” uses real persisted dispatch times; launched games come first,
+  never-launched games follow, and ties keep a stable name order.
 - Favorite and unrelated library overrides survive hide, add, and uninstall of another package.
 - The management sheet works in portrait, landscape, adaptive widths, and large fonts.
 - Every management action is reachable and has a 48 dp target.
@@ -118,30 +121,52 @@ deferred.
 
 ## 3. Game activity tracking
 
-**Status:** Approved planned; the next implementation task. Not started.
+**Status:** Implemented in Task 2.1, completed and approved (2026-12-13). Game Space uses it for
+the “Recently launched” sort; Home consumption is Task 2.2.
 
 ### Scope
 
-- Record launches that ARVEX initiates, with the package, platform, typed outcome, and a monotonic
-  dispatch time.
-- Provide Recently Played data to Home and Game Space.
+- Record every accepted launch dispatch, with a platform-aware game identity and a UTC timestamp.
+- Keep one summary (first launch, last launch, count) and one event per accepted dispatch.
+- Provide recent-game, per-game, last-launch, count, event-history and clear operations.
 - Keep history local and bounded; no upload.
-- Usage Access is an optional separate source, never required for the basic feature.
+- Usage Access remains an optional separate source, never required for this feature.
 
 ### Rules
 
-- A dispatched intent is not proof of gameplay: do not report playtime, session length, or FPS
-  without a verified source.
-- Failed launches are not added to Recently Played.
-- History is separate from the library and favorite stores.
-- No background tracking.
+- A dispatched intent is not proof of gameplay: do not report playtime, session length, sessions,
+  FPS or performance. Only the words “launch” and “dispatch” describe what was recorded.
+- Failed launches, unsupported platforms, missing or disabled apps, duplicate requests rejected by
+  the launch guard, a cancelled request, and management/favorite actions are never recorded.
+- One accepted dispatch creates **at most one event and at most one count increment**. Recording
+  makes exactly one cancellation-shielded attempt with the dispatch timestamp captured once;
+  there is no background retry, so a failed write cannot duplicate a committed event or restore
+  history cleared in the meantime. (Process death between dispatch and that single write may
+  still lose the event.)
+- A history write failure must not crash the app or turn a dispatched launch into a failed one. It
+  is reported to the log, not silently dropped, and not shown as a launch failure.
+- History is separate from the library and favorite stores. Hiding, uninstalling, renaming or
+  re-favoriting a game never deletes its history.
+- Clearing history touches activity only, never preferences, favorites or installed apps.
+- No background monitoring, analytics, account or server.
+
+### Recent-game rules
+
+- Unique games, newest successful dispatch first.
+- Never-launched games are not part of the recent list; in Game Space's recently launched sort
+  they follow launched games and keep the name order.
+- Ties fall back to a case-insensitive name and then the package id.
+- Joining with the current library excludes hidden and currently unavailable games from visible
+  results while keeping their records. The caller's limit is filled after filtering, paging
+  through history if needed, so many hidden/unavailable rows cannot starve it.
 
 ### Acceptance criteria
 
-- A real launch updates Recently Played.
-- A failed launch does not.
-- The history survives restart, stays local, and respects its bound.
+- A real launch records one accepted dispatch and updates Game Space's recently launched order.
+- A failed launch and a rejected duplicate do not increase the count.
+- The history survives restart, reinstall and rename.
 - Declining Usage Access does not disable ARVEX-initiated tracking.
+- No new runtime permission is requested.
 
 ## 4. Onboarding and permission management
 

@@ -69,6 +69,7 @@
     <string name="gamespace_sort_summary">Sort by: %1$s</string>
     <string name="gamespace_sort_name_az">Name (A–Z)</string>
     <string name="gamespace_sort_name_za">Name (Z–A)</string>
+    <string name="gamespace_sort_recent">Recently launched</string>
 
     <string name="gamespace_loading">Looking for installed games…</string>
 

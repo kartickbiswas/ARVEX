@@ -1627,6 +1627,7 @@ private fun activeFilterLabel(
 private fun GameSortOrder.labelRes(): Int = when (this) {
     GameSortOrder.NameAscending -> R.string.gamespace_sort_name_az
     GameSortOrder.NameDescending -> R.string.gamespace_sort_name_za
+    GameSortOrder.RecentlyLaunched -> R.string.gamespace_sort_recent
 }
 
 private fun platformLabelRes(platformId: PlatformId): Int = when (platformId) {

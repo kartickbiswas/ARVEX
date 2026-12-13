@@ -56,6 +56,7 @@ fun GameSpaceRoute(
                 favoritesRepository = container.gameFavorites,
                 platformRegistry = container.gamePlatforms,
                 launcher = container.gameLauncher,
+                activityRepository = container.gameActivity,
             )
         },
     )

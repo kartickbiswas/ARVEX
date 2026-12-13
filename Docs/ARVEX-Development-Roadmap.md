@@ -4,10 +4,27 @@
 1.2, 1.4, 1.5, 1.6, 1.7 and 1.8 are complete, and Task 1.8K (game launching and management) is
 **complete and approved** (2026-12-13). Task 1.8J is committed as
 `feat(gamespace): finalize adaptive library UI and platform registry`; Task 1.8K is committed as
-`feat(gamespace): implement native game launching and management`.
+`feat(gamespace): implement native game launching and management`. Task 2.1 (game activity tracking)
+is **complete and approved** (2026-12-13).
 Verified baseline after Task 1.8K: 175 unit tests passed, 155 instrumented tests passed on Nothing
 A069, 0 lint errors, 18 existing lint warnings (the same set as the 1.8J baseline), and a successful
-debug build and installation. No delivery dates are committed.
+debug build and installation. Task 2.1 checks: 194 unit tests passed, 172 instrumented tests passed
+on Nothing A069, 0 lint errors, 18 lint warnings, and a successful debug build and installation.
+Final-review corrections: the activity write is cancellation-shielded with a bounded retry, the
+summary time only moves forward, and visible recents filter before limiting.
+
+Final closure (2026-12-13): the unsafe application-scope retry was removed (one cancellation-
+shielded attempt with the captured dispatch timestamp; no pending write can duplicate a launch or
+resurrect cleared history), and `observeVisibleRecent` now pages by keyset cursor so the visible
+limit fills even past more than 500 hidden/unavailable rows. Final baseline: 195 unit tests,
+173 instrumented tests on Nothing A069, 0 lint errors, 18 existing lint warnings, successful debug
+build and physical-device installation and launch. Limitations kept: a successful dispatch does
+not prove gameplay; no playtime or session tracking; process termination may prevent one event
+from being recorded; activity history is excluded from backup and device transfer; the AGP/KSP
+compatibility flag is temporary; verification is single-device; and the intermittent design-system
+test failure's exact cause remains unconfirmed (pre-existing, file unchanged, passes alone and in
+clean full reruns).
+No delivery dates are committed.
 **Last updated:** 2026-12-13
 
 Phases are ordered by dependency, not by calendar. A phase may overlap the next only when it does
@@ -324,8 +341,8 @@ permission before its spike is reviewed.
 
 ## Phase 2 — Game Space, activity, and Home data (V1 mandatory)
 
-Task 1.8K is **complete and approved** (2026-12-13). The items below it are **approved planned**
-unless marked.
+Task 1.8K is **complete and approved** (2026-12-13). Task 2.1 is **implemented and under review**.
+The items below it are **approved planned** unless marked.
 
 ### Task 1.8K — Game launching and management (completed, approved 2026-12-13)
 
@@ -342,13 +359,28 @@ unless marked.
   and sort persistence were observed on the device after a real launch.
 - Tablet evidence remains layout-test only; no emulator exists on this machine.
 
-### Task 2.1 — Game Activity Tracking (next task, approved planned)
+### Task 2.1 — Game Activity Tracking (implemented, under review)
 
-- Record ARVEX-initiated launches only, with the monotonic dispatch time and the real outcome.
-- Provide Recently Played data to Home and Game Space without claiming gameplay time.
-- Keep history local, bounded, and separate from the library and favorite stores.
-- Usage Access stays a separate, optional source; never required for the basic feature.
-- Do not record playtime, FPS, or session length until a verified source exists.
+- Room 2.8.5 with two tables (`game_activity`, `game_launch_event`), schema version 1, exported
+  schema, no destructive migration.
+- Records only accepted launch dispatches through `ActivityRecordingGameLauncher`, one event per
+  dispatch, with a platform + game-id identity and an injectable UTC wall clock.
+- Game Space gains “Recently launched” sorting from real persisted timestamps.
+- Repository provides recent games, per-game activity, last launch, counts, bounded event history,
+  clear-one and clear-all for future Settings and Home.
+- Activity database is excluded from cloud backup and device transfer; no permission is added.
+- Verified on Nothing A069: real launches reorder the sort, a double tap records once, a disabled
+  game records nothing, and the order survives a force-stop and relaunch.
+- 194 unit tests and 172 instrumented tests pass; lint has 0 errors and 18 warnings.
+- Final-review corrections: an accepted dispatch is written under `NonCancellable` with one
+  best-effort retry on the application scope (process death between dispatch and write can still
+  lose one event); the summary's last launch only moves forward under a backward clock jump; and
+  `observeVisibleRecent` filters hidden/unavailable games before applying the caller's limit.
+- The exported v1 schema file is part of the intended commit. Future Home/Portal launches must use
+  `AppContainer.gameLauncher`; duplicate prevention stays in `GameSpaceViewModel` only.
+- Gameplay, playtime, sessions, monitoring and Home UI stay out of scope.
+- Known limits: a dispatch is not gameplay; only Android is tracked today; a write failure is
+  logged but not shown in the UI.
 
 ### Task 2.2 — Home data integration and UI
 

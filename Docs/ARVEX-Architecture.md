@@ -3,8 +3,8 @@
 **Status:** Phase 0 architecture direction accepted. The Phase 1 shell, theme, navigation, shared
 components, the persistence layer, the installed-game library, the Game Space screen and native
 Android game launching and management are implemented. Task 1.8K is complete and approved
-(2026-12-13). Remaining V1
-modules (game activity tracking, Home game integration, onboarding, Portal, Store, Performance
+(2026-12-13). Task 2.1 (game activity tracking) is complete and approved (2026-12-13). Remaining V1
+modules (Home game integration, onboarding, Portal, Store, Performance
 Center, Game Bar, availability system, Module Manager) are approved direction only and are not
 started. Some exact technical choices remain unresolved and are marked below.
 **Last updated:** 2026-12-13
@@ -36,12 +36,12 @@ metric, or provider has been validated.
 | Build | Gradle 9.6.0 wrapper, AGP 9.5.3, JDK 25 daemon toolchain, Java 11 bytecode target |
 | SDK | `compileSdk` 37, `targetSdk` 37, `minSdk` 29 |
 | Entry point | `MainActivity` → `ArvexTheme` → `ArvexRoot` → `ArvexAdaptiveNavigation` |
-| Libraries | Compose BOM 2026.02.01, activity-compose, navigation-compose 2.9.8, lifecycle 2.9.4, DataStore Preferences 1.3.0, kotlinx-coroutines 1.9.0, core-ktx, test deps |
-| Present | Navigation, manual DI, DataStore persistence, installed-game discovery, Game Space UI |
-| Not present | Room, networking, serialization, benchmarking, Hilt/Koin, image-loading libraries |
+| Libraries | Compose BOM 2026.02.01, activity-compose, navigation-compose 2.9.8, lifecycle 2.9.4, DataStore Preferences 1.3.0, Room 2.8.5 (KSP 2.2.10-2.0.2), kotlinx-coroutines 1.9.0, core-ktx, test deps |
+| Present | Navigation, manual DI, DataStore preferences, Room activity history, installed-game discovery, Game Space UI, native launching and activity tracking |
+| Not present | Networking, serialization, benchmarking, Hilt/Koin, image-loading libraries |
 | Theme | Dark-only `ARVEXTheme` (ADR 0003): no light scheme, no `darkTheme` switch, no dynamic color |
 | Permissions | `REQUEST_DELETE_PACKAGES` only (normal install-time permission for the system uninstall confirmation); discovery uses a narrow launcher query |
-| Git | `master` at `dcd5007` plus the current uncommitted feature work; no remote pushes authorized |
+| Git | `master` at the Task 2.1 closure commit; no remote pushes authorized |
 
 Navigation is real: `ArvexAdaptiveNavigation` owns the only `Scaffold` and switches between bottom-bar,
 rail and drawer presentations by window size class. `ArvexNavHost` maps the five top-level
@@ -53,9 +53,10 @@ owns the application `CoroutineScope`, the discovery source, the DataStore-backe
 the game library repository, the add-game candidate source and the launcher-icon cache. There is no
 second container and no DI framework.
 
-Persistence is DataStore Preferences only. `DataStoreUserGameOverridesRepository` stores the user's
-add/hide decisions as two package sets over one `Context.userGameOverridesDataStore` delegate. No Room
-database exists.
+Persistence is DataStore Preferences for settings and library decisions, plus one Room database for
+game activity history. `DataStoreUserGameOverridesRepository` stores the user's add/hide decisions
+as two package sets over one `Context.userGameOverridesDataStore` delegate. The Room database
+(`arvex_activity.db`) is created once by `AppContainer` and owns launch history only; see §12.5.
 
 The installed-game library is implemented end to end: `AndroidInstalledGameDiscovery` performs the
 single `ACTION_MAIN` + `CATEGORY_LAUNCHER` query (with `MATCH_DISABLED_COMPONENTS`),
@@ -346,6 +347,13 @@ data locally. Define schema and migration policy before shipping persisted user 
   unreadable file; it never clears a readable store.
 - **Lifecycle and privacy:** favorites stay on the device and are not uploaded or logged as a set.
   `AppContainer` owns one repository and one store instance. No permission is added.
+
+### 10.3 Game activity database (Task 2.1)
+
+Room owns activity history only: `arvex_activity.db` with `game_activity` and `game_launch_event`.
+DataStore remains the owner of every preference, including favorites and library overrides. The
+database is application-owned, excluded from backup, and cleared only by an explicit activity
+command. See §12.5 for the schema and semantics.
 
 ## 11. Background work and foreground services
 
@@ -741,6 +749,160 @@ real games. Screenshots for the review are in
 `gamespace-sheet-landscape-largefont.png`, `gamespace-sheet-landscape-largefont-scrolled.png`,
 `gamespace-launch-failure.png`). That folder is review evidence and is not part of the source
 commit.
+
+### 12.5 Game activity tracking (Task 2.1, completed and approved 2026-12-13)
+
+Activity history records **accepted launch dispatches**, not confirmed gameplay. It is local,
+platform-aware and shared by every launch entry point.
+
+```text
+Game Space tap -> ViewModel duplicate guard -> GameLauncher (activity-wrapped)
+                                                    |
+                                                    v
+                                          AndroidGameLauncher
+                                                    | Dispatched
+                                                    v
+                                  Room transaction: summary + event
+                                                    | Flow
+                                                    v
+                     ViewModel recently-launched order / future Home queries
+```
+
+**Identity.** `GameIdentity(platformId, gameId)` is the key. On Android `gameId` is the validated
+package name; a future Portal launcher supplies its own store/library id. Display names, artwork and
+install paths are not part of the key, so a rename or reinstall keeps the history. The same text on
+Android and Steam is two different identities.
+
+**Domain contracts** (`core/domain/GameActivity.kt`, pure Kotlin):
+
+- `GameActivitySummary(identity, firstLaunchAt, lastLaunchAt, launchCount)` — UTC `Instant` values.
+- `GameLaunchEvent(id, identity, dispatchedAt)` — one row per accepted dispatch.
+- `GameActivityRepository` — recent queries, per-game activity, last launch, count, event history,
+  clear one game, clear all.
+- `RecentGame(game, activity)` and `resolveRecentGames` — join history to the current library,
+  exclude hidden/missing/unavailable games from launchable results without deleting records.
+
+**Recording.** `ActivityRecordingGameLauncher` decorates the shared `GameLauncher`, so Game Space,
+Home and future Portal launches all record through one path. It records only
+`GameLaunchOutcome.Dispatched`; failures, unsupported platforms and duplicate requests dropped by the
+ViewModel guard never reach Room. A persistence error is passed to an `onFailure` callback (the
+container logs it) and the launch still returns `Dispatched`. The wall clock is injectable and is
+separate from the ViewModel's monotonic duplicate clock. Future Home (Task 2.2) and Portal features
+must launch through `AppContainer.gameLauncher` and must not construct a raw platform launcher;
+that is what guarantees recording cannot be bypassed. Duplicate prevention stays in
+`GameSpaceViewModel` only (in-flight job + 1 s monotonic window) and is not part of the recording
+decorator, so a future screen that launches through the shared launcher gets recording but must
+keep its own double-tap protection.
+
+**Final-review reliability fix.** One defect was found and corrected: the first implementation
+awaited the Room write inline, so a ViewModel-scope cancellation right after dispatch (backgrounding,
+navigation, ViewModel destruction) could lose an accepted event. The write now runs under
+`NonCancellable` once Android has accepted the dispatch, `CancellationException` is rethrown to the
+caller, and the caller still receives [GameLaunchOutcome.Dispatched] only after that one attempt
+(so the delay is one bounded local transaction). The dispatch outcome is unchanged. Remaining limit,
+documented honestly: if the process dies between Android accepting the intent and the local write,
+that one event cannot be recorded by any local mechanism. A second defect was corrected in the
+summary update: `last_launch_at` now only moves forward (`MAX`), so a wall-clock jump backwards
+cannot make the summary's last launch earlier than its first launch, while event rows keep the true
+wall-clock time.
+
+A third defect was found and corrected at final closure: the first-attempt retry on the application
+scope was **unsafe** and was removed. Room returns success only after its transaction commits, so
+an exception can also be thrown after a commit (or a racing clear can land between attempts); a
+blind retry would then duplicate the event and double-count the launch, or resurrect history the
+user had just cleared. The recorder therefore makes exactly one cancellation-shielded attempt with
+the one timestamp captured at dispatch, and reports any failure through `onFailure` instead of
+guessing. No pending write exists after `launch()` returns, so a later clear can never be undone
+by background work.
+
+**Database.** Room 2.8.5, schema version 1, `exportSchema = true`, schemas in `Android/app/schemas`.
+No destructive migration is configured.
+
+| Table | Columns | Key |
+| --- | --- | --- |
+| `game_activity` | `platform_id`, `game_id`, `first_launch_at`, `last_launch_at`, `launch_count` | composite `(platform_id, game_id)` |
+| `game_launch_event` | `id`, `platform_id`, `game_id`, `dispatched_at` | `id` autoincrement; index on `(platform_id, game_id, dispatched_at)` |
+
+Each dispatch runs one transaction: insert the summary with count 0 only when absent, increment
+`last_launch_at`/`launch_count`, insert the event. `first_launch_at` is therefore written once, and
+concurrent writes serialise on the database. Reads are bounded in SQL (`LIMIT`), ordered by
+`last_launch_at DESC` with `platform_id`/`game_id` as the deterministic tie-break; events order by
+`dispatched_at DESC, id DESC`. The exported v1 schema
+(`Android/app/schemas/com.arvex.gaming.core.data.activity.ArvexActivityDatabase/1.json`) is part of
+the intended commit.
+
+**Game Space.** The sort menu gains `RecentlyLaunched`. It uses the persisted last-dispatch time:
+launched games first (newest first), never-launched games after, and the case-insensitive name +
+package comparator for every tie. A history read failure falls back to name order; the game list
+still loads.
+
+**Home contract.** Task 2.2 must use
+`GameActivityRepository.observeVisibleRecent(library, limit)`, which pages through the bounded
+history (keyset `recentPageAfter`, 500 rows per page), joins each page to the visible library and
+only then applies the caller's limit. Applying a limit before filtering was a real defect class
+found in review: hidden or unavailable rows could consume a whole page and return too few visible
+games; paging means the visible limit is filled even when more than a page of newest rows is
+hidden or unavailable. `observeRecent(limit)` remains the raw history query for
+other consumers, and `resolveRecentGames` remains the pure join. Hidden games and games that are
+not currently launchable are excluded from visible results, while their rows stay in Room. No Home
+UI is part of this task.
+
+**Privacy and backup.** There is no permission, no Usage Access, no monitoring service, no network
+call and no account. Both backup rule files exclude `arvex_activity.db` (plus `-wal`/`-shm`) from
+cloud backup and device transfer, so the activity database is not copied off the device by those
+systems. Preferences keep their previous backup behaviour. Clearing history is repository-only and
+never touches DataStore, favorites or installed apps.
+
+**Known limits.** A dispatch does not prove playtime or a session; none is recorded. Only Android
+launches are recorded today. A history write failure is logged, not shown in the UI. The database
+has one version and no migration history yet; a future schema change must add a reviewed migration.
+Process death between dispatch and persistence can lose one event (see the reliability fix above).
+
+**KSP / AGP note.** Room 2.8.5 runs on KSP `2.2.10-2.0.2`, the build AGP 9.5.3 pins for Kotlin
+2.2.10. AGP 9's built-in Kotlin rejects KSP's source-set DSL, so
+`android.disallowKotlinSourceSets=false` is set in `Android/gradle.properties`. It may be removed
+only after an AGP/KSP upgrade makes the DSL accepted, and that must be verified by a clean build
+with the flag deleted — not by deleting it speculatively. No unrelated dependency was upgraded.
+
+**Verified (Nothing A069, Android 17 / API 37, 2026-12-13).** Full checks: 191 unit tests pass,
+168 instrumented tests pass, lint reports 0 errors and 18 warnings, and the debug build installs.
+Against the Task 1.8K baseline (175 unit, 155 instrumented, 0 errors, 18 warnings) this is +16 unit
+and +13 instrumented tests, with an unchanged lint warning count. On the device: launching Silver
+Palace put it first in “Recently launched”, then launching Among Us put Among Us first; the database
+held one summary and one event per game. A fast double tap on Among Us added exactly one dispatch
+(three events in total). Tapping a disabled disposable test game showed its disabled message and
+wrote no row. After a force-stop and relaunch the recent order stayed the same. Favorite toggle,
+portrait and landscape layouts stayed functional; the disposable app was removed afterwards. The
+full connected suite first had one unrelated design-system flaky failure (“No compose hierarchies
+found”); the class passed alone and the clean full rerun passed all 168.
+
+**Final-review corrections (same device, 2026-12-13).** After the reliability fix (NonCancellable
+write + one application-scope retry, forward-only summary time) and the filter-before-limit fix,
+the full checks pass again: 194 unit tests, 172 instrumented tests, lint 0 errors / 18 warnings
+(unchanged pre-existing set), debug build succeeds, and ARVEX was reinstalled and launched after
+the instrumented run. The flaky design-system test
+(`ArvexDesignSystemComponentsTest.components_stay_complete_at_100_150_and_200_percent_font_scale`)
+is not a Task 2.1 regression: the file is unchanged by this task (last touched in the baseline
+commit), the failure was a one-off “No compose hierarchies found” in a full sequential run, the
+class passes alone, and the clean full rerun passes. The likely cause is a pre-existing timing/
+window issue in that test's 2400 dp-high content under full-suite load; it was not hidden by
+disabling the test, adding delays, or weakening assertions.
+
+**Final closure (same device, 2026-12-13).** Retry safety was re-inspected before approval. The
+application-scope retry was removed as unsafe (see above); `NonCancellable` now covers exactly one
+attempt with the single captured dispatch timestamp, so no duplicate-after-commit and no
+resurrection-after-clear is possible from background work, and the launch delay stays one bounded
+local transaction. `observeVisibleRecent` now pages by keyset cursor, so the visible limit is
+filled even with more than 500 hidden/unavailable newest rows. Regression coverage: exactly-one
+attempt with timestamp preservation (unit), and a 505-hidden-row visible-limit fill (Room). Final
+verified baseline: **195 unit tests passed, 173 instrumented tests passed on Nothing A069,
+0 lint errors, 18 existing lint warnings, successful debug build and physical-device installation
+and launch.** Limitations are unchanged: a successful dispatch does not prove gameplay; there is no
+playtime or session tracking; process termination between dispatch and persistence may prevent a
+single event from being recorded; the activity database is excluded from backup and device
+transfer; the AGP/KSP compatibility flag is temporary (see below); verification is single-device;
+and the intermittent design-system test failure's exact cause remains unconfirmed (pre-existing,
+file unchanged by Task 2.1, passes alone and in clean full reruns; not a Task 2.1 regression).
 
 ## 13. Portal integration boundaries
 

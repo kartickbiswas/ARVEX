@@ -1,6 +1,10 @@
 package com.arvex.gaming.app
 
 import android.content.Context
+import android.util.Log
+import androidx.room.Room
+import com.arvex.gaming.core.data.activity.ArvexActivityDatabase
+import com.arvex.gaming.core.data.activity.RoomGameActivityRepository
 import com.arvex.gaming.core.data.game.AndroidGameCandidateSource
 import com.arvex.gaming.core.data.game.AndroidGameIconProvider
 import com.arvex.gaming.core.data.game.AndroidGameLauncher
@@ -14,6 +18,8 @@ import com.arvex.gaming.core.data.game.userGameOverridesDataStore
 import com.arvex.gaming.core.data.game.gameFavoritesDataStore
 import com.arvex.gaming.core.data.platform.AndroidPlatformIntegration
 import com.arvex.gaming.core.data.platform.DefaultGamePlatformRegistry
+import com.arvex.gaming.core.domain.ActivityRecordingGameLauncher
+import com.arvex.gaming.core.domain.GameActivityRepository
 import com.arvex.gaming.core.domain.GameCandidateSource
 import com.arvex.gaming.core.domain.DefaultGameLauncher
 import com.arvex.gaming.core.domain.GameFavoritesRepository
@@ -31,7 +37,7 @@ import kotlinx.coroutines.SupervisorJob
  *
  * It owns every long-lived data dependency: one launcher discovery, one DataStore-backed override
  * repository, one independent favorites repository, one game library repository, one add-game
- * candidate source and one icon cache. No
+ * candidate source, one icon cache, one Room activity database and one activity repository. No
  * Activity, ViewModel or UI object is stored here.
  *
  * The container keeps the application context, so it outlives screens and configuration changes. It
@@ -80,14 +86,38 @@ class AppContainer(context: Context) {
     /** Bounded launcher-icon cache. Icons are read off the main thread, never stored in a game. */
     val gameIcons: GameIconProvider = AndroidGameIconProvider(appContext)
 
+    private val activityDatabase: ArvexActivityDatabase = Room.databaseBuilder(
+        appContext,
+        ArvexActivityDatabase::class.java,
+        ArvexActivityDatabase.NAME,
+    ).build()
+
     /**
-     * Platform-aware game launching.
+     * Local launch history. DataStore still owns every preference; Room owns activity only.
+     *
+     * The database is private to the app and its name is excluded from backup rules.
+     */
+    val gameActivity: GameActivityRepository = RoomGameActivityRepository(
+        activityDatabase.gameActivityDao(),
+    )
+
+    /**
+     * Platform-aware game launching, wrapped once so every caller records accepted dispatches.
      *
      * Only Android is registered today. A future Portal integration adds its own
-     * `PlatformGameLauncher` here and becomes launchable without changing Game Space.
+     * `PlatformGameLauncher` here and becomes launchable and trackable without changing Game Space.
      */
-    val gameLauncher: GameLauncher = DefaultGameLauncher(
-        launchers = listOf(AndroidGameLauncher(appContext)),
+    val gameLauncher: GameLauncher = ActivityRecordingGameLauncher(
+        delegate = DefaultGameLauncher(
+            launchers = listOf(AndroidGameLauncher(appContext)),
+        ),
+        activityRepository = gameActivity,
+        onFailure = { error ->
+            // A write failure never turns a dispatched launch into a failure, but it is not silent.
+            Log.e(TAG, "Could not record a game launch dispatch", error)
+        },
+        // No retry scope by design: the recorder makes exactly one cancellation-shielded attempt,
+        // so a failure can never duplicate an event or restore cleared history.
     )
 
     /**
@@ -99,5 +129,9 @@ class AppContainer(context: Context) {
      */
     val gamePlatforms: GamePlatformRegistry = DefaultGamePlatformRegistry().apply {
         register(AndroidPlatformIntegration(gameLibrary))
+    }
+
+    private companion object {
+        const val TAG = "ARVEX"
     }
 }

@@ -42,11 +42,20 @@ sealed interface GameLaunchOutcome {
  *
  * [activityName] is the last known launcher activity. A launcher may ignore it and resolve the
  * target again, because a game update can move its launcher entry.
+ *
+ * [gameId] is the stable identity used for activity history. It defaults to the Android package
+ * name; a future Portal launcher supplies its own store or library id so two platforms never share
+ * a record.
  */
 data class GameLaunchTarget(
     val packageName: PackageName,
     val activityName: String? = null,
+    val gameId: String = packageName.value,
 ) {
+    init {
+        require(gameId.isNotBlank()) { "Launch target game id must not be blank." }
+    }
+
     companion object {
         /** Builds a target from a library game, which may carry no launcher component. */
         fun from(packageName: PackageName, component: GameLaunchComponent?): GameLaunchTarget =

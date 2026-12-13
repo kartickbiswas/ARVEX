@@ -471,6 +471,18 @@ class GameSpaceScreenTest {
 
         composeRule.onNodeWithText("Name (A\u2013Z)").assertIsDisplayed()
         composeRule.onNodeWithText("Name (Z\u2013A)").assertIsDisplayed()
+        composeRule.onNodeWithText("Recently launched").assertIsDisplayed()
+    }
+
+    @Test
+    fun choosing_recently_launched_reports_it() {
+        var order: GameSortOrder? = null
+        render(loaded(amongUs), onSortOrderChange = { order = it })
+
+        composeRule.onNodeWithTag(GameSpaceSortControlTestTag).performClick()
+        composeRule.onNodeWithText("Recently launched").performClick()
+
+        assertEquals(GameSortOrder.RecentlyLaunched, order)
     }
 
     @Test

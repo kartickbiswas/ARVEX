@@ -2,12 +2,14 @@ package com.arvex.gaming.feature.gamespace
 
 import com.arvex.gaming.core.domain.AvailablePlatform
 import com.arvex.gaming.core.domain.GameCandidate
+import com.arvex.gaming.core.domain.GameIdentity
 import com.arvex.gaming.core.domain.GameLaunchOutcome
 import com.arvex.gaming.core.domain.GameDiscoveryFailure
 import com.arvex.gaming.core.domain.PlatformId
 import com.arvex.gaming.core.model.Game
 import com.arvex.gaming.core.model.GameAvailability
 import com.arvex.gaming.core.model.PackageName
+import java.time.Instant
 
 /** Which games the library shows, derived only from [GameAvailability]. */
 enum class GameAvailabilityFilter {
@@ -20,12 +22,14 @@ enum class GameAvailabilityFilter {
  * Deterministic presentation ordering.
  *
  * The repository sorts a scan by display name; this order is applied on top and never changes
- * `LauncherGameMapper`, so the stored pipeline stays untouched. There is no Recently Played order:
- * ARVEX records no launch history yet, so the screen honestly offers only name orders.
+ * `LauncherGameMapper`, so the stored pipeline stays untouched. [RecentlyLaunched] uses the
+ * persisted last-dispatch time of each game; a game that was never launched from ARVEX sorts after
+ * every launched game and keeps the name order among its peers.
  */
 enum class GameSortOrder {
     NameAscending,
     NameDescending,
+    RecentlyLaunched,
 }
 
 /** The four library phases, mirroring `GameLibraryState` one-to-one. */
@@ -209,21 +213,48 @@ internal val gameNameComparator: Comparator<Game> =
     compareBy(String.CASE_INSENSITIVE_ORDER) { game: Game -> game.displayName }
         .thenBy { it.packageName.value }
 
+/**
+ * Newest accepted launch first. Never-launched games follow, and every equal group falls back to
+ * the case-insensitive name comparator so the order is deterministic.
+ *
+ * The map is keyed by [GameIdentity], not by display name, so a rename never changes history and a
+ * future platform cannot collide with an Android package.
+ */
+internal fun recentLaunchComparator(
+    lastLaunchAt: Map<GameIdentity, Instant>,
+): Comparator<Game> = Comparator { first, second ->
+    val firstAt = lastLaunchAt[GameIdentity.android(first.packageName)]
+    val secondAt = lastLaunchAt[GameIdentity.android(second.packageName)]
+    when {
+        firstAt != null && secondAt != null ->
+            if (firstAt != secondAt) secondAt.compareTo(firstAt)
+            else gameNameComparator.compare(first, second)
+
+        firstAt != null -> -1
+        secondAt != null -> 1
+        else -> gameNameComparator.compare(first, second)
+    }
+}
+
 /** The comparator for [order]; descending is the exact reverse, tie-break included. */
-internal fun GameSortOrder.comparator(): Comparator<Game> = when (this) {
+internal fun GameSortOrder.comparator(
+    lastLaunchAt: Map<GameIdentity, Instant> = emptyMap(),
+): Comparator<Game> = when (this) {
     GameSortOrder.NameAscending -> gameNameComparator
     GameSortOrder.NameDescending -> gameNameComparator.reversed()
+    GameSortOrder.RecentlyLaunched -> recentLaunchComparator(lastLaunchAt)
 }
 
 /** Applies search, then filters, then sort. Each step is independent, so combinations compose. */
 internal fun List<Game>.applyControls(
     controls: GameSpaceControls,
     favoritePackages: Set<PackageName>,
+    lastLaunchAt: Map<GameIdentity, Instant> = emptyMap(),
 ): List<Game> =
     matchingQuery(controls.query)
         .matchingFilter(controls.filter)
         .matchingFavoritesOnly(controls.favoritesOnly, favoritePackages)
-        .sortedWith(controls.sortOrder.comparator())
+        .sortedWith(controls.sortOrder.comparator(lastLaunchAt))
 
 /** Maps the registry snapshot to selector items, keeping only real (or unknown) counts. */
 internal fun List<AvailablePlatform>.toPlatformItems(): List<GameSpacePlatformItem> =

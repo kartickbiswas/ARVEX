@@ -5,11 +5,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.arvex.gaming.core.domain.AvailablePlatform
+import com.arvex.gaming.core.domain.GameActivityRepository
 import com.arvex.gaming.core.domain.GameCandidate
 import com.arvex.gaming.core.domain.GameCandidateResult
 import com.arvex.gaming.core.domain.GameCandidateSource
 import com.arvex.gaming.core.domain.GameDiscoveryFailure
 import com.arvex.gaming.core.domain.GameFavoritesRepository
+import com.arvex.gaming.core.domain.GameIdentity
 import com.arvex.gaming.core.domain.GameLaunchOutcome
 import com.arvex.gaming.core.domain.GameLaunchTarget
 import com.arvex.gaming.core.domain.GameLauncher
@@ -35,6 +38,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 /**
  * Game Space presentation logic.
@@ -58,6 +62,7 @@ import kotlinx.coroutines.launch
  * @param favoritesRepository persists favorites independently of library membership.
  * @param platformRegistry the observable set of configured platforms.
  * @param launcher platform-aware launcher; the ViewModel never touches Android APIs.
+ * @param activityRepository persisted launch-dispatch history, used by the recently launched sort.
  * @param clock monotonic milliseconds, injectable so launch de-duplication is testable.
  */
 class GameSpaceViewModel(
@@ -67,6 +72,7 @@ class GameSpaceViewModel(
     private val favoritesRepository: GameFavoritesRepository,
     private val platformRegistry: GamePlatformRegistry,
     private val launcher: GameLauncher,
+    private val activityRepository: GameActivityRepository,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : ViewModel() {
 
@@ -93,14 +99,40 @@ class GameSpaceViewModel(
         }
     }
 
+    /**
+     * Last dispatch time per game identity.
+     *
+     * A history read failure never breaks the library: the sort falls back to name order and the
+     * change is reported in the log by the repository layer, not hidden as a fake empty history.
+     */
+    private val lastLaunchAt: Flow<Map<GameIdentity, Instant>> = activityRepository
+        .observeRecent()
+        .map { summaries -> summaries.associate { it.identity to it.lastLaunchAt } }
+        .catch { error ->
+            if (error is CancellationException) throw error
+            emit(emptyMap())
+        }
+
+    private val platformsAndLaunches: Flow<Pair<List<AvailablePlatform>, Map<GameIdentity, Instant>>> =
+        combine(platformRegistry.availablePlatforms, lastLaunchAt) { platforms, launches ->
+            platforms to launches
+        }
+
     /** The single source of truth for the screen. */
     val uiState: StateFlow<GameSpaceUiState> =
-        combine(libraryStates, controls, message, favoriteState, platformRegistry.availablePlatforms) {
-                library, controls, message, favorites, availablePlatforms ->
+        combine(libraryStates, controls, message, favoriteState, platformsAndLaunches) {
+                library, controls, message, favorites, platformsAndLaunches ->
+            val (availablePlatforms, lastLaunchAt) = platformsAndLaunches
             val platforms = availablePlatforms.toPlatformItems()
             val selectedPlatformId = resolveSelectedPlatform(controls.platformId, availablePlatforms)
             val isAndroidSelected = selectedPlatformId == PlatformId.Android
-            val base = library.toUiState(controls, message, selectedPlatformId, platforms)
+            val base = library.toUiState(
+                controls = controls,
+                message = message,
+                selectedPlatformId = selectedPlatformId,
+                platforms = platforms,
+                lastLaunchAt = lastLaunchAt,
+            )
             val favoritePackages = (favorites as? GameSpaceFavoritesUiState.Available)
                 ?.packages
                 .orEmpty()
@@ -342,6 +374,7 @@ class GameSpaceViewModel(
         message: GameSpaceMessage?,
         selectedPlatformId: PlatformId,
         platforms: List<GameSpacePlatformItem>,
+        lastLaunchAt: Map<GameIdentity, Instant>,
     ): GameSpaceUiState {
         val base = GameSpaceUiState(
             query = controls.query,
@@ -366,6 +399,7 @@ class GameSpaceViewModel(
                     games.applyControls(
                         controls.copy(favoritesOnly = false),
                         favoritePackages = emptySet(),
+                        lastLaunchAt = lastLaunchAt,
                     )
                 } else {
                     emptyList()
@@ -406,6 +440,7 @@ class GameSpaceViewModel(
             favoritesRepository: GameFavoritesRepository,
             platformRegistry: GamePlatformRegistry,
             launcher: GameLauncher,
+            activityRepository: GameActivityRepository,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 GameSpaceViewModel(
@@ -415,6 +450,7 @@ class GameSpaceViewModel(
                     favoritesRepository = favoritesRepository,
                     platformRegistry = platformRegistry,
                     launcher = launcher,
+                    activityRepository = activityRepository,
                 )
             }
         }
