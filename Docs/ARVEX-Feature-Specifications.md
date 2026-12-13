@@ -56,7 +56,10 @@ The featured banner is not an extra section and must not become a sponsored hero
 
 ## 2. Game Space
 
-**Status:** V1 mandatory. Management details proposed.
+**Status:** V1 mandatory. Implemented through Task 1.8J: installed-game discovery and
+classification, adaptive two-tone card library with visible titles, persistent favorites, search,
+availability filter, sorting, manual add and hide, and the dynamic platform registry (Android only).
+Game launching, collections, uninstall and external platform integrations stay deferred.
 
 ### Scope
 

@@ -1,5 +1,6 @@
 package com.arvex.gaming.feature.gamespace
 
+import com.arvex.gaming.core.domain.AvailablePlatform
 import com.arvex.gaming.core.domain.GameCandidate
 import com.arvex.gaming.core.domain.GameCandidateResult
 import com.arvex.gaming.core.domain.GameCandidateSource
@@ -7,6 +8,9 @@ import com.arvex.gaming.core.domain.GameDiscoveryFailure
 import com.arvex.gaming.core.domain.GameFavoritesRepository
 import com.arvex.gaming.core.domain.GameLibraryRepository
 import com.arvex.gaming.core.domain.GameLibraryState
+import com.arvex.gaming.core.domain.GamePlatform
+import com.arvex.gaming.core.domain.GamePlatformRegistry
+import com.arvex.gaming.core.domain.PlatformId
 import com.arvex.gaming.core.domain.UserGameOverridesRepository
 import com.arvex.gaming.core.model.Game
 import com.arvex.gaming.core.model.GameAvailability
@@ -58,7 +62,7 @@ class GameSpaceViewModelTest {
 
     @Test
     fun `initial state is loading`() = runTest(dispatcher) {
-        val viewModel = GameSpaceViewModel(FakeLibrary(), FakeOverrides(), FakeCandidates(), FakeFavorites())
+        val viewModel = GameSpaceViewModel(FakeLibrary(), FakeOverrides(), FakeCandidates(), FakeFavorites(), FakePlatforms())
         assertEquals(GameSpacePhase.Loading, viewModel.uiState.value.phase)
         assertTrue(viewModel.uiState.value.games.isEmpty())
     }
@@ -66,7 +70,7 @@ class GameSpaceViewModelTest {
     @Test
     fun `content becomes a loaded state with the unfiltered count`() = runTest(dispatcher) {
         val library = FakeLibrary()
-        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites())
+        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites(), FakePlatforms())
         val state = observe(viewModel)
 
         library.emit(content(silver, amongUs))
@@ -82,7 +86,7 @@ class GameSpaceViewModelTest {
     fun `favorites join by package identity and never create library cards`() = runTest(dispatcher) {
         val library = FakeLibrary()
         val favorites = FakeFavorites(setOf(amongUs.packageName, PackageName("com.removed.game")))
-        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), favorites)
+        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), favorites, FakePlatforms())
         val state = observe(viewModel)
 
         library.emit(content(silver, amongUs))
@@ -96,41 +100,41 @@ class GameSpaceViewModelTest {
     }
 
     @Test
-    fun `the favorites tab shows only favorite games and keeps the library count`() =
+    fun `the favorites filter shows only favorite games and keeps the library count`() =
         runTest(dispatcher) {
             val library = FakeLibrary()
             val favorites = FakeFavorites(setOf(amongUs.packageName))
             val viewModel =
-                GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), favorites)
+                GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), favorites, FakePlatforms())
             val state = observe(viewModel)
             library.emit(content(silver, amongUs))
             advanceUntilIdle()
 
-            viewModel.onTabSelect(GameSpaceTab.Favorites)
+            viewModel.onFavoritesOnlyChange(true)
             advanceUntilIdle()
 
-            assertEquals(GameSpaceTab.Favorites, state.value.selectedTab)
+            assertTrue(state.value.favoritesOnly)
             assertEquals(listOf(amongUs), state.value.games)
             assertEquals(2, state.value.discoveredCount)
 
-            viewModel.onTabSelect(GameSpaceTab.AllGames)
+            viewModel.onFavoritesOnlyChange(false)
             advanceUntilIdle()
 
             assertEquals(listOf(amongUs, silver), state.value.games)
         }
 
     @Test
-    fun `the favorites tab never invents a card for a favorite that is not installed`() =
+    fun `the favorites filter never invents a card for a favorite that is not installed`() =
         runTest(dispatcher) {
             val library = FakeLibrary()
             val favorites = FakeFavorites(setOf(PackageName("com.removed.game")))
             val viewModel =
-                GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), favorites)
+                GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), favorites, FakePlatforms())
             val state = observe(viewModel)
             library.emit(content(silver, amongUs))
             advanceUntilIdle()
 
-            viewModel.onTabSelect(GameSpaceTab.Favorites)
+            viewModel.onFavoritesOnlyChange(true)
             advanceUntilIdle()
 
             assertTrue(state.value.games.isEmpty())
@@ -139,28 +143,61 @@ class GameSpaceViewModelTest {
         }
 
     @Test
-    fun `the collections tab is empty because no collection data exists`() = runTest(dispatcher) {
+    fun `selecting another configured platform shows an honest empty library`() =
+        runTest(dispatcher) {
+            val library = FakeLibrary()
+            val platforms = FakePlatforms(
+                listOf(
+                    AvailablePlatform(FakePlatform(PlatformId.Android), null),
+                    AvailablePlatform(FakePlatform(PlatformId.Steam), 5),
+                ),
+            )
+            val viewModel =
+                GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites(), platforms)
+            val state = observe(viewModel)
+            library.emit(content(silver, amongUs))
+            advanceUntilIdle()
+
+            viewModel.onPlatformSelect(PlatformId.Steam)
+            advanceUntilIdle()
+
+            assertEquals(PlatformId.Steam, state.value.selectedPlatformId)
+            assertTrue(state.value.games.isEmpty())
+            // Android games are not Steam games; the screen shows the platform empty state.
+            assertEquals(0, state.value.discoveredCount)
+            assertEquals(false, state.value.isLibraryEmpty)
+            assertTrue(state.value.isPlatformEmpty)
+        }
+
+    @Test
+    fun `removing the selected platform falls back to Android`() = runTest(dispatcher) {
         val library = FakeLibrary()
+        val platforms = FakePlatforms(
+            listOf(
+                AvailablePlatform(FakePlatform(PlatformId.Android), null),
+                AvailablePlatform(FakePlatform(PlatformId.Steam), 5),
+            ),
+        )
         val viewModel =
-            GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites())
+            GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites(), platforms)
         val state = observe(viewModel)
         library.emit(content(silver, amongUs))
         advanceUntilIdle()
-
-        viewModel.onTabSelect(GameSpaceTab.Collections)
+        viewModel.onPlatformSelect(PlatformId.Steam)
         advanceUntilIdle()
 
-        assertEquals(GameSpaceTab.Collections, state.value.selectedTab)
-        assertTrue(state.value.games.isEmpty())
-        // The unfiltered library is still known, so the screen can say collections are missing
-        // rather than claiming the phone has no games.
+        platforms.emit(listOf(AvailablePlatform(FakePlatform(PlatformId.Android), null)))
+        advanceUntilIdle()
+
+        assertEquals(PlatformId.Android, state.value.selectedPlatformId)
+        assertEquals(listOf(amongUs, silver), state.value.games)
         assertEquals(2, state.value.discoveredCount)
     }
 
     @Test
     fun `favorite action toggles by game package`() = runTest(dispatcher) {
         val favorites = FakeFavorites()
-        val viewModel = GameSpaceViewModel(FakeLibrary(), FakeOverrides(), FakeCandidates(), favorites)
+        val viewModel = GameSpaceViewModel(FakeLibrary(), FakeOverrides(), FakeCandidates(), favorites, FakePlatforms())
         val state = observe(viewModel)
         viewModel.onToggleFavorite(amongUs)
         advanceUntilIdle()
@@ -175,7 +212,7 @@ class GameSpaceViewModelTest {
     @Test
     fun `favorite read failure is distinct from an empty favorite set`() = runTest(dispatcher) {
         val favorites = FakeFavorites(failReads = true)
-        val viewModel = GameSpaceViewModel(FakeLibrary(), FakeOverrides(), FakeCandidates(), favorites)
+        val viewModel = GameSpaceViewModel(FakeLibrary(), FakeOverrides(), FakeCandidates(), favorites, FakePlatforms())
         val state = observe(viewModel)
         advanceUntilIdle()
 
@@ -185,7 +222,7 @@ class GameSpaceViewModelTest {
     @Test
     fun `favorite write failure reports existing inline action failure`() = runTest(dispatcher) {
         val favorites = FakeFavorites(failWrites = true)
-        val viewModel = GameSpaceViewModel(FakeLibrary(), FakeOverrides(), FakeCandidates(), favorites)
+        val viewModel = GameSpaceViewModel(FakeLibrary(), FakeOverrides(), FakeCandidates(), favorites, FakePlatforms())
         val state = observe(viewModel)
         viewModel.onToggleFavorite(amongUs)
         advanceUntilIdle()
@@ -196,7 +233,7 @@ class GameSpaceViewModelTest {
     @Test
     fun `search narrows games without changing the discovered count`() = runTest(dispatcher) {
         val library = FakeLibrary()
-        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites())
+        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites(), FakePlatforms())
         val state = observe(viewModel)
         library.emit(content(silver, amongUs))
         advanceUntilIdle()
@@ -218,7 +255,7 @@ class GameSpaceViewModelTest {
     @Test
     fun `a search with no match is reported as no matches, not an empty library`() = runTest(dispatcher) {
         val library = FakeLibrary()
-        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites())
+        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites(), FakePlatforms())
         val state = observe(viewModel)
         library.emit(content(silver, amongUs))
         advanceUntilIdle()
@@ -235,7 +272,7 @@ class GameSpaceViewModelTest {
     @Test
     fun `filter keeps only the matching availability`() = runTest(dispatcher) {
         val library = FakeLibrary()
-        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites())
+        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites(), FakePlatforms())
         val state = observe(viewModel)
         library.emit(content(silver, amongUs))
         advanceUntilIdle()
@@ -249,7 +286,7 @@ class GameSpaceViewModelTest {
     @Test
     fun `sort order is applied to the visible games`() = runTest(dispatcher) {
         val library = FakeLibrary()
-        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites())
+        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites(), FakePlatforms())
         val state = observe(viewModel)
         library.emit(content(amongUs, silver))
         advanceUntilIdle()
@@ -261,28 +298,43 @@ class GameSpaceViewModelTest {
     }
 
     @Test
-    fun `the only available source is the connected phone library`() = runTest(dispatcher) {
+    fun `only Android is offered before any integration is configured`() = runTest(dispatcher) {
+        val library = FakeLibrary()
+        val platforms = FakePlatforms()
         val viewModel = GameSpaceViewModel(
-            FakeLibrary(),
+            library,
             FakeOverrides(),
             FakeCandidates(),
             FakeFavorites(),
+            platforms,
         )
         val state = observe(viewModel)
 
-        assertEquals(listOf(GameSpaceSource.Phone), state.value.availableSources)
-        assertEquals(GameSpaceSource.Phone, state.value.selectedSource)
+        assertEquals(PlatformId.Android, state.value.selectedPlatformId)
+        assertEquals(
+            listOf(PlatformId.Android),
+            state.value.platforms.map { it.id },
+        )
+        // No scan has completed yet, so the Android count is unknown, not zero.
+        assertEquals(null, state.value.platforms.single().gameCount)
 
-        viewModel.onSourceSelect(GameSpaceSource.Phone)
+        library.emit(content(silver, amongUs))
         advanceUntilIdle()
 
-        assertEquals(GameSpaceSource.Phone, state.value.selectedSource)
+        // The fake registry snapshot keeps null until it emits a scan-based count.
+        platforms.emit(
+            listOf(AvailablePlatform(FakePlatform(PlatformId.Android), gameCount = 2)),
+        )
+        advanceUntilIdle()
+
+        assertEquals(2, state.value.platforms.single().gameCount)
+                assertEquals(listOf(amongUs, silver), state.value.games)
     }
 
     @Test
     fun `a discovery failure keeps its reason and is not a library`() = runTest(dispatcher) {
         val library = FakeLibrary()
-        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites())
+        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites(), FakePlatforms())
         val state = observe(viewModel)
 
         library.emit(GameLibraryState.DiscoveryFailed(GameDiscoveryFailure.SECURITY_RESTRICTED))
@@ -299,7 +351,7 @@ class GameSpaceViewModelTest {
     @Test
     fun `an overrides failure is its own phase`() = runTest(dispatcher) {
         val library = FakeLibrary()
-        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites())
+        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites(), FakePlatforms())
         val state = observe(viewModel)
 
         library.emit(GameLibraryState.OverridesFailed)
@@ -311,7 +363,7 @@ class GameSpaceViewModelTest {
     @Test
     fun `refresh delegates to the repository exactly once per call`() = runTest(dispatcher) {
         val library = FakeLibrary()
-        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites())
+        val viewModel = GameSpaceViewModel(library, FakeOverrides(), FakeCandidates(), FakeFavorites(), FakePlatforms())
 
         viewModel.refresh()
         viewModel.refresh()
@@ -322,7 +374,7 @@ class GameSpaceViewModelTest {
     @Test
     fun `hiding a game stores the decision and confirms it`() = runTest(dispatcher) {
         val overrides = FakeOverrides()
-        val viewModel = GameSpaceViewModel(FakeLibrary(), overrides, FakeCandidates(), FakeFavorites())
+        val viewModel = GameSpaceViewModel(FakeLibrary(), overrides, FakeCandidates(), FakeFavorites(), FakePlatforms())
         val state = observe(viewModel)
 
         viewModel.hide(amongUs)
@@ -338,7 +390,7 @@ class GameSpaceViewModelTest {
     @Test
     fun `a failed hide reports a failure instead of a confirmation`() = runTest(dispatcher) {
         val overrides = FakeOverrides().apply { failWrites = true }
-        val viewModel = GameSpaceViewModel(FakeLibrary(), overrides, FakeCandidates(), FakeFavorites())
+        val viewModel = GameSpaceViewModel(FakeLibrary(), overrides, FakeCandidates(), FakeFavorites(), FakePlatforms())
         val state = observe(viewModel)
 
         viewModel.hide(amongUs)
@@ -352,7 +404,7 @@ class GameSpaceViewModelTest {
 
     @Test
     fun `dismissing a message clears it`() = runTest(dispatcher) {
-        val viewModel = GameSpaceViewModel(FakeLibrary(), FakeOverrides(), FakeCandidates(), FakeFavorites())
+        val viewModel = GameSpaceViewModel(FakeLibrary(), FakeOverrides(), FakeCandidates(), FakeFavorites(), FakePlatforms())
         val state = observe(viewModel)
         viewModel.hide(amongUs)
         advanceUntilIdle()
@@ -367,7 +419,7 @@ class GameSpaceViewModelTest {
     fun `the picker excludes packages already in the library`() = runTest(dispatcher) {
         val library = FakeLibrary()
         val candidates = FakeCandidates()
-        val viewModel = GameSpaceViewModel(library, FakeOverrides(), candidates, FakeFavorites())
+        val viewModel = GameSpaceViewModel(library, FakeOverrides(), candidates, FakeFavorites(), FakePlatforms())
         observe(viewModel)
         library.emit(content(amongUs))
         advanceUntilIdle()
@@ -387,7 +439,7 @@ class GameSpaceViewModelTest {
         val candidates = FakeCandidates(
             result = GameCandidateResult.Failed(GameDiscoveryFailure.QUERY_FAILED),
         )
-        val viewModel = GameSpaceViewModel(FakeLibrary(), FakeOverrides(), candidates, FakeFavorites())
+        val viewModel = GameSpaceViewModel(FakeLibrary(), FakeOverrides(), candidates, FakeFavorites(), FakePlatforms())
 
         viewModel.openAddGames()
         advanceUntilIdle()
@@ -409,7 +461,7 @@ class GameSpaceViewModelTest {
         val candidates = FakeCandidates(
             result = GameCandidateResult.Available(listOf(candidate)),
         )
-        val viewModel = GameSpaceViewModel(FakeLibrary(), overrides, candidates, FakeFavorites())
+        val viewModel = GameSpaceViewModel(FakeLibrary(), overrides, candidates, FakeFavorites(), FakePlatforms())
         val state = observe(viewModel)
         viewModel.openAddGames()
         advanceUntilIdle()
@@ -430,7 +482,7 @@ class GameSpaceViewModelTest {
 
     @Test
     fun `dismissing the picker closes it`() = runTest(dispatcher) {
-        val viewModel = GameSpaceViewModel(FakeLibrary(), FakeOverrides(), FakeCandidates(), FakeFavorites())
+        val viewModel = GameSpaceViewModel(FakeLibrary(), FakeOverrides(), FakeCandidates(), FakeFavorites(), FakePlatforms())
         viewModel.openAddGames()
         advanceUntilIdle()
 
@@ -530,6 +582,28 @@ class GameSpaceViewModelTest {
                 mutableFavorites.value - packageName
             }
             return nowFavorite
+        }
+    }
+
+    private class FakePlatform(override val id: PlatformId) : GamePlatform {
+        override val gameCount = MutableStateFlow<Int?>(null)
+        override val isConfigured = MutableStateFlow(false)
+    }
+
+    private class FakePlatforms(
+        initial: List<AvailablePlatform> = listOf(
+            AvailablePlatform(FakePlatform(PlatformId.Android), null),
+        ),
+    ) : GamePlatformRegistry {
+        private val flow = MutableStateFlow(initial)
+        override val availablePlatforms: Flow<List<AvailablePlatform>> = flow
+
+        override fun register(integration: com.arvex.gaming.core.domain.PlatformIntegration) = Unit
+
+        override fun unregister(id: PlatformId) = Unit
+
+        fun emit(platforms: List<AvailablePlatform>) {
+            flow.value = platforms
         }
     }
 

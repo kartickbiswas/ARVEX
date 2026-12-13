@@ -1,8 +1,11 @@
 # ARVEX — Development Roadmap
 
 **Status:** Phase 0 documentation and decisions completed. Phase 1 is **in progress**: Stages 1.1,
-1.2, 1.4, 1.5, 1.6, and 1.7 are complete, and Stage 1.8 is next. No delivery dates are committed.
-**Last updated:** 2026-12-12
+1.2, 1.4, 1.5, 1.6, 1.7 and 1.8 are complete, and Task 1.8J (Game Space UI and platform registry)
+is completed with local commit `feat(gamespace): finalize adaptive library UI and platform registry`.
+Verified baseline: 164 unit tests, 141 instrumented tests on Nothing A069, zero lint errors, and a
+successful debug build and installation. No delivery dates are committed.
+**Last updated:** 2026-12-13
 
 Phases are ordered by dependency, not by calendar. A phase may overlap the next only when it does
 not create rework. Game Space, Performance Center, and Gaming Bar remain mandatory V1 modules; they

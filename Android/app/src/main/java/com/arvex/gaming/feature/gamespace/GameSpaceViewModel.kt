@@ -12,7 +12,10 @@ import com.arvex.gaming.core.domain.GameDiscoveryFailure
 import com.arvex.gaming.core.domain.GameFavoritesRepository
 import com.arvex.gaming.core.domain.GameLibraryRepository
 import com.arvex.gaming.core.domain.GameLibraryState
+import com.arvex.gaming.core.domain.GamePlatformRegistry
+import com.arvex.gaming.core.domain.PlatformId
 import com.arvex.gaming.core.domain.UserGameOverridesRepository
+import com.arvex.gaming.core.domain.resolveSelectedPlatform
 import com.arvex.gaming.core.model.Game
 import com.arvex.gaming.core.model.PackageName
 import kotlinx.coroutines.CancellationException
@@ -33,25 +36,31 @@ import kotlinx.coroutines.launch
 /**
  * Game Space presentation logic.
  *
- * It owns no discovery and no storage: the library flow, the persisted overrides and the add-game
- * candidates all come from the existing application container. The ViewModel only converts those
- * four library phases into one immutable [GameSpaceUiState], holds the search/sort/filter controls,
- * and forwards the user's actions.
+ * It owns no discovery and no storage: the library flow, the persisted overrides, the add-game
+ * candidates, the favorites and the platform registry all come from the existing application
+ * container. The ViewModel only converts those phases into one immutable [GameSpaceUiState],
+ * holds the search/sort/filter/platform controls, and forwards the user's actions.
  *
  * The state is derived with `combine` and published with `WhileSubscribed(5_000)`, so the upstream
  * library scan is only collected while a screen observes it, and a short screen transition keeps the
  * last result instead of rescanning.
  *
+ * Only the Android platform has a library in this build. Selecting any other registered platform
+ * shows that platform's honest empty state; the selection itself still follows the registry, and
+ * removing a selected integration falls back to Android.
+ *
  * @param libraryRepository the existing application-owned library.
  * @param overridesRepository the existing persisted add/hide store.
  * @param candidateSource lists installed apps that can still be added.
  * @param favoritesRepository persists favorites independently of library membership.
+ * @param platformRegistry the observable set of configured platforms.
  */
 class GameSpaceViewModel(
     private val libraryRepository: GameLibraryRepository,
     private val overridesRepository: UserGameOverridesRepository,
     private val candidateSource: GameCandidateSource,
     private val favoritesRepository: GameFavoritesRepository,
+    private val platformRegistry: GamePlatformRegistry,
 ) : ViewModel() {
 
     private val controls = MutableStateFlow(GameSpaceControls())
@@ -79,27 +88,33 @@ class GameSpaceViewModel(
 
     /** The single source of truth for the screen. */
     val uiState: StateFlow<GameSpaceUiState> =
-        combine(libraryStates, controls, message, favoriteState) { library, controls, message, favorites ->
-            val base = library.toUiState(controls, message)
+        combine(libraryStates, controls, message, favoriteState, platformRegistry.availablePlatforms) {
+                library, controls, message, favorites, availablePlatforms ->
+            val platforms = availablePlatforms.toPlatformItems()
+            val selectedPlatformId = resolveSelectedPlatform(controls.platformId, availablePlatforms)
+            val isAndroidSelected = selectedPlatformId == PlatformId.Android
+            val base = library.toUiState(controls, message, selectedPlatformId, platforms)
             val favoritePackages = (favorites as? GameSpaceFavoritesUiState.Available)
                 ?.packages
                 .orEmpty()
-            // Counted from the unfiltered scan so the Favorites tab can tell "you have no
-            // favorites" apart from "your favorites are not installed right now".
-            val installedFavorites = (library as? GameLibraryState.Content)
-                ?.games
-                ?.count { game -> game.packageName in favoritePackages }
-                ?: 0
+            // Counted from the unfiltered scan so the empty states can tell "you have no
+            // favorites" apart from "your favorites are not installed right now". Only the
+            // Android platform has a library, so a non-Android selection reports zero.
+            val installedFavorites = if (isAndroidSelected) {
+                (library as? GameLibraryState.Content)
+                    ?.games
+                    ?.count { game -> game.packageName in favoritePackages }
+                    ?: 0
+            } else {
+                0
+            }
             base.copy(
                 favoriteState = favorites,
-                selectedTab = controls.tab,
                 installedFavoriteCount = installedFavorites,
-                games = when (controls.tab) {
-                    GameSpaceTab.AllGames -> base.games
-                    GameSpaceTab.Favorites ->
-                        base.games.filter { game -> game.packageName in favoritePackages }
-
-                    GameSpaceTab.Collections -> emptyList()
+                games = if (isAndroidSelected) {
+                    base.games.applyFavoritesFilter(controls, favoritePackages)
+                } else {
+                    emptyList()
                 },
             )
         }.stateIn(
@@ -131,14 +146,19 @@ class GameSpaceViewModel(
         controls.update { it.copy(filter = filter) }
     }
 
-    /** Selects one of the three reference library views. */
-    fun onTabSelect(tab: GameSpaceTab) {
-        controls.update { it.copy(tab = tab) }
+    /** Restricts the library to favorites, or clears that restriction with `false`. */
+    fun onFavoritesOnlyChange(favoritesOnly: Boolean) {
+        controls.update { it.copy(favoritesOnly = favoritesOnly) }
     }
 
-    /** Selects the only library source the current discovery pipeline actually provides. */
-    fun onSourceSelect(source: GameSpaceSource) {
-        controls.update { it.copy(source = source) }
+    /**
+     * Selects one of the currently offered platforms.
+     *
+     * The request is resolved against the registry on every emission, so selecting a platform
+     * that is later removed falls back to Android instead of stranding the screen.
+     */
+    fun onPlatformSelect(platformId: PlatformId) {
+        controls.update { it.copy(platformId = platformId) }
     }
 
     /** Toggles one game's favorite by its stable package identity. */
@@ -242,12 +262,16 @@ class GameSpaceViewModel(
     private fun GameLibraryState.toUiState(
         controls: GameSpaceControls,
         message: GameSpaceMessage?,
+        selectedPlatformId: PlatformId,
+        platforms: List<GameSpacePlatformItem>,
     ): GameSpaceUiState {
         val base = GameSpaceUiState(
             query = controls.query,
             sortOrder = controls.sortOrder,
             filter = controls.filter,
-            selectedSource = controls.source,
+            favoritesOnly = controls.favoritesOnly,
+            selectedPlatformId = selectedPlatformId,
+            platforms = platforms,
             message = message,
         )
         return when (this) {
@@ -255,8 +279,19 @@ class GameSpaceViewModel(
 
             is GameLibraryState.Content -> base.copy(
                 phase = GameSpacePhase.Content,
-                discoveredCount = games.size,
-                games = games.applyControls(controls),
+                // For a non-Android platform there is no scan yet, so its library is unknown
+                // rather than a claimed empty library.
+                discoveredCount = if (selectedPlatformId == PlatformId.Android) games.size else 0,
+                games = if (selectedPlatformId == PlatformId.Android) {
+                    // The favorites restriction is applied afterwards with the real persisted set;
+                    // passing it here with an empty set would empty the library.
+                    games.applyControls(
+                        controls.copy(favoritesOnly = false),
+                        favoritePackages = emptySet(),
+                    )
+                } else {
+                    emptyList()
+                },
             )
 
             is GameLibraryState.DiscoveryFailed ->
@@ -266,6 +301,17 @@ class GameSpaceViewModel(
                 base.copy(phase = GameSpacePhase.OverridesFailed)
         }
     }
+
+    /**
+     * Applies the favorites restriction after the availability/search/sort pass.
+     *
+     * The base pass runs with an empty favorite set, so this step is where the request meets the
+     * persisted set; sorting is preserved because filtering a sorted list stays sorted.
+     */
+    private fun List<Game>.applyFavoritesFilter(
+        controls: GameSpaceControls,
+        favoritePackages: Set<PackageName>,
+    ): List<Game> = matchingFavoritesOnly(controls.favoritesOnly, favoritePackages)
 
     companion object {
         /** Keeps the last state across a short screen transition without a new scan. */
@@ -277,6 +323,7 @@ class GameSpaceViewModel(
             overridesRepository: UserGameOverridesRepository,
             candidateSource: GameCandidateSource,
             favoritesRepository: GameFavoritesRepository,
+            platformRegistry: GamePlatformRegistry,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 GameSpaceViewModel(
@@ -284,6 +331,7 @@ class GameSpaceViewModel(
                     overridesRepository = overridesRepository,
                     candidateSource = candidateSource,
                     favoritesRepository = favoritesRepository,
+                    platformRegistry = platformRegistry,
                 )
             }
         }

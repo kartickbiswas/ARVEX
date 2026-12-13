@@ -532,16 +532,19 @@ packages versus 89 activities / 88 packages without the flag) showed that the ma
 far more activities, but the flag is the only way to report a disabled game as `DISABLED`. Scan time
 was not compared with and without the flag, so no saving is claimed. This is one device only.
 
-### 12.3 Game Space UI (Task 1.8G)
+### 12.3 Game Space UI (Tasks 1.8G-1.8J)
 
-Game Space is the consumer of §12.2. It adds presentation, icon loading and the two user actions the
-pipeline already supported; it does not add a second discovery path, a launch path or new storage.
+Game Space is the consumer of §12.2. It adds presentation, icon loading, the platform selector and the
+user actions the pipeline already supported; it does not add a second discovery path, a launch path or
+new storage.
 
 ```text
 GameSpaceRoute (feature/gamespace)
   |-- AppContainer.gameLibrary     -> GameLibraryRepository (unchanged)
   |-- AppContainer.userGameOverrides -> UserGameOverridesRepository (unchanged)
   |-- AppContainer.gameCandidates  -> AndroidGameCandidateSource
+  |-- AppContainer.gameFavorites   -> GameFavoritesRepository (unchanged)
+  |-- AppContainer.gamePlatforms   -> GamePlatformRegistry (Android always visible)
   `-- AppContainer.gameIcons       -> AndroidGameIconProvider
                 |
                 v
@@ -567,27 +570,63 @@ Artwork is loaded per tile with `produceState` in `rememberGameArtwork`, so a la
 tile instead of the screen state. A missing icon is normal and renders the approved fallback artwork.
 
 **State.** `GameSpaceUiState` is immutable and flat: `phase`, visible `games`, unfiltered
-`discoveredCount`, the `query`/`sortOrder`/`filter` controls, and an optional message. Because
-`discoveredCount` is unfiltered, the screen distinguishes a genuinely empty library from a search with
-no matches; a failure is a third, separate phase. Messages carry an enum plus a game name, so the
-ViewModel holds no `Context` and no resource id. Search, filter and sort are pure functions over the
-game list and are unit-tested; no keystroke triggers a rescan.
+`discoveredCount`, the `query`/`sortOrder`/`filter`/`favoritesOnly` controls, the offered
+`platforms` with the `selectedPlatformId`, and an optional message. Because `discoveredCount` is
+unfiltered, the screen distinguishes a genuinely empty library from a search with no matches; a
+failure is a third, separate phase; and a selected non-Android platform is a fourth state, shown as
+its own empty state, never as an empty Android library. Messages carry an enum plus a game name, so
+the ViewModel holds no `Context` and no resource id. Search, filter and sort are pure functions over
+the game list and are unit-tested; no keystroke triggers a rescan.
+
+**Platforms (Task 1.8J).** `GamePlatform`/`PlatformIntegration`/`GamePlatformRegistry` live in
+`core/domain`/`core/data/platform`. The registry offers only visible platforms: always-visible
+platforms plus integrations reporting a successful Portal configuration. Android
+(`AndroidPlatformIntegration`) is always visible; its count is the real size of the latest scan, or
+`null` while loading/failed, never a fabricated zero. Unconfigured integrations are excluded
+entirely. Only Android has a library today, so selecting another visible platform shows the
+platform empty state. Selection resolves through the pure `resolveSelectedPlatform`, which falls
+back to Android when the selected platform is no longer offered. The selector is a horizontally
+scrollable row of compact cards; Favorites survives as a `favoritesOnly` filter with its own empty
+states instead of a tab.
 
 **Layout and accessibility.** `ArvexScreenScaffold(horizontalPadding = 0.dp, scrollable = false)` hosts
-a fixed header column (title, count, search field, filter chips and sort control) above a
-`LazyVerticalGrid` capped at 1200 dp, with 3 / 4 / 6 columns on compact / medium / expanded widths.
-Both read one `horizontalPadding` value, so every element sits on the same left edge. Keeping the
-header out of the grid is deliberate: a `LazyVerticalGrid` clips its content, so a full-span item whose
-child is wider than the cell paints a clipped fragment at the window edge. Tiles are artwork-only
-`ArvexIconTile`s whose content description is "Manage <game name>", every action keeps a 48 dp target,
-and the selected filter chip is marked with a check glyph as well as a fill, so state is never conveyed
-by colour alone. The app shell still owns the only `Scaffold`; feedback after add/hide is an inline
+a fixed header column (title with compact Add only, platform selector, search field
+with its inline filter) above a `LazyVerticalGrid(cells = GridCells.Adaptive(100.dp))` capped at 1200 dp,
+with a pinned sort-only row at the bottom. There is no header overflow menu: the approved header is
+title plus Add only, so Refresh lives as a row in the filter sheet. `gamespaceColumnCount(availableWidthDp, ...)` derives the
+column count from the available width (three columns at 360 dp, two below 324 dp, more on tablets,
+landscape and split-screen) and is unit-tested. Both read one `horizontalPadding` value, so every element
+sits on the same left edge. Keeping the header out of the grid is deliberate: a `LazyVerticalGrid` clips
+its content, so a full-span item whose child is wider than the cell paints a clipped fragment at the
+window edge. Cards use the approved two-tone design: a 3:4 media section on `surfaceElevated` holding
+the fitted launcher icon in a centered circle, the favorite control (top-right) and the installed
+indicator (bottom-left), above a darker `surface` title section with the left-aligned game name at
+most two lines. The 3:4 ratio covers the media area only. Every circle is a fixed square box clipped
+with `CircleShape` (launcher icon 58% of card width clamped to 56–132 dp, 32 dp heart badge, 26 dp
+installed badge), so no parent constraint can make it an oval, and the heart keeps a 48 dp
+target. A missing icon renders the approved fallback glyph. The game name is visible text and still
+the card's accessibility label; the selected platform and filter options are marked in semantics as
+well as color, so state is never conveyed by colour alone. A future artwork source can fill the same
+media box with `ContentScale.Crop` without a card redesign; none is implemented.
+
+A short window (height below 480 dp and width at least 600 dp, as in phone landscape) puts the
+platform selector and search field in one row, hides the "Platforms" heading and shrinks spacing and
+the pinned sort row, so the library keeps the remaining height; `gamespaceSharesControlRow` is the
+tested pure rule. A short, narrow window keeps the stack. The header title shares the content
+padding. The app shell still owns the only `Scaffold`; feedback after add/hide is an inline
 dismissible bar, not a second snackbar host.
 
-**Verified (Nothing A069, Android 17 / API 37, 2026-12-12).** 137 host unit tests and 111 instrumented
-tests pass, including a device run of the real `GameSpaceRoute` that displayed the games the container
-pipeline produced, and a screen capture showing real launcher icons for the three installed games. No
-performance claim is made for `LazyVerticalGrid` beyond it being the virtualised list API.
+**Verified.** Task 1.8G evidence stands from its checkpoint. For Task 1.8J, on the physical
+Nothing A069 (Android 17 / API 37, 2026-12-13): the full connected instrumented suite passes
+(141 tests, 0 failures), including the Game Space screen and route tests and a live run of the real
+pipeline showing the three discovered games. Nine captures were inspected (portrait, landscape,
+filter sheet with Refresh, Favorites filtering with one real result, sorting options, search
+results and the no-match empty state, plus the two provisional captures): 3 columns in portrait,
+the rail navigation and adaptive width in landscape, real launcher icons undistorted inside
+circular containers, and the Android platform card showing the real count
+3. The full host unit suite, debug build and lint also pass. Tablet and other-width evidence comes
+from layout and unit tests only; no emulator or AVD exists on this machine. No performance claim is
+made for `LazyVerticalGrid` beyond it being the virtualised list API.
 
 ## 13. Portal integration boundaries
 

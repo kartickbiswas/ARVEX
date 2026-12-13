@@ -30,10 +30,7 @@ fun ArvexNavHost(
     ) {
         arvexNavDestinations.forEach { destination ->
             composable(destination.route) {
-                DestinationContent(
-                    destination = destination,
-                    onNavigateBack = { navController.navigateUp() },
-                )
+                DestinationContent(destination = destination)
             }
         }
     }
@@ -42,15 +39,17 @@ fun ArvexNavHost(
 /**
  * Routes each destination to its own screen. Kept as one exhaustive `when` so route matching is
  * explicit: a destination without a screen is a compile error, not a silent fallback.
+ *
+ * All destinations are top-level with an app-level navigation rail/bar, so no screen shows its
+ * own back action.
  */
 @Composable
 private fun DestinationContent(
     destination: TopLevelDestination,
-    onNavigateBack: () -> Unit,
 ) {
     when (destination) {
         TopLevelDestination.Home -> HomeScreen()
-        TopLevelDestination.GameSpace -> GameSpaceRoute(onNavigateBack = onNavigateBack)
+        TopLevelDestination.GameSpace -> GameSpaceRoute()
         TopLevelDestination.Portal -> PortalScreen()
         TopLevelDestination.Store -> StoreScreen()
         TopLevelDestination.Tools -> ToolsScreen()

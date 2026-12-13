@@ -1,12 +1,16 @@
 package com.arvex.gaming.feature.gamespace
 
+import com.arvex.gaming.core.domain.AvailablePlatform
+import com.arvex.gaming.core.domain.GameDiscoveryFailure
+import com.arvex.gaming.core.domain.GamePlatform
+import com.arvex.gaming.core.domain.PlatformId
+import com.arvex.gaming.core.domain.resolveSelectedPlatform
 import com.arvex.gaming.core.model.Game
 import com.arvex.gaming.core.model.GameAvailability
 import com.arvex.gaming.core.model.GameCategory
 import com.arvex.gaming.core.model.GameClassificationSource
 import com.arvex.gaming.core.model.PackageName
 import com.arvex.gaming.core.model.UserOverrideState
-import com.arvex.gaming.navigation.ArvexWidthClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -103,7 +107,7 @@ class GameSpaceUiStateTest {
             sortOrder = GameSortOrder.NameDescending,
         )
         // "a" matches all three; Available removes Silver Palace; descending puts Wuthering first.
-        assertEquals(listOf(wuthering, amongUs), library.applyControls(controls))
+        assertEquals(listOf(wuthering, amongUs), library.applyControls(controls, emptySet()))
     }
 
     @Test
@@ -129,7 +133,7 @@ class GameSpaceUiStateTest {
     @Test
     fun `a failure is never an empty library`() {
         val failed = GameSpaceUiState(phase = GameSpacePhase.DiscoveryFailed(
-            com.arvex.gaming.core.domain.GameDiscoveryFailure.QUERY_FAILED,
+            GameDiscoveryFailure.QUERY_FAILED,
         ))
         assertFalse(failed.isLoaded)
         assertFalse(failed.isLibraryEmpty)
@@ -146,10 +150,59 @@ class GameSpaceUiStateTest {
     }
 
     @Test
-    fun `grid columns follow the approved responsive rule`() {
-        assertEquals(3, gamespaceColumnCount(ArvexWidthClass.Compact))
-        assertEquals(4, gamespaceColumnCount(ArvexWidthClass.Medium))
-        assertEquals(6, gamespaceColumnCount(ArvexWidthClass.Expanded))
+    fun `grid columns follow the available width, not the device class`() {
+        // 16 dp padding each side, 12 dp gaps, 100 dp minimum card width.
+        assertEquals(1, gamespaceColumnCount(availableWidthDp = 200))
+        assertEquals(2, gamespaceColumnCount(availableWidthDp = 320))
+        assertEquals(3, gamespaceColumnCount(availableWidthDp = 360))
+        assertEquals(3, gamespaceColumnCount(availableWidthDp = 408))
+        assertEquals(6, gamespaceColumnCount(availableWidthDp = 800, horizontalPaddingDp = 24))
+        assertEquals(10, gamespaceColumnCount(availableWidthDp = 1200, horizontalPaddingDp = 32))
+    }
+
+    @Test
+    fun `controls share one row only in a short and wide window`() {
+        // Phone landscape: enough width for both controls, not enough height for stacking.
+        assertTrue(gamespaceSharesControlRow(widthDp = 907, heightDp = 408))
+        assertTrue(gamespaceSharesControlRow(widthDp = 600, heightDp = 479))
+        // Portrait keeps the stack.
+        assertFalse(gamespaceSharesControlRow(widthDp = 408, heightDp = 907))
+        // Short but narrow: two squeezed controls would be worse than a shorter library.
+        assertFalse(gamespaceSharesControlRow(widthDp = 599, heightDp = 400))
+        // Tall enough to stack, even when wide.
+        assertFalse(gamespaceSharesControlRow(widthDp = 1200, heightDp = 480))
+    }
+
+    @Test
+    fun `favorites filter keeps only favorite packages`() {
+        assertEquals(
+            listOf(amongUs),
+            library.matchingFavoritesOnly(true, setOf(amongUs.packageName)),
+        )
+        assertEquals(library, library.matchingFavoritesOnly(false, setOf(amongUs.packageName)))
+    }
+
+    @Test
+    fun `selected platform falls back to Android when it is not offered`() {
+        fun available(ids: List<PlatformId>) =
+            ids.map { AvailablePlatform(FakePlatform(it), gameCount = null) }
+
+        assertEquals(
+            PlatformId.Android,
+            resolveSelectedPlatform(PlatformId.Steam, available(listOf(PlatformId.Android))),
+        )
+        assertEquals(
+            PlatformId.Steam,
+            resolveSelectedPlatform(
+                PlatformId.Steam,
+                available(listOf(PlatformId.Android, PlatformId.Steam)),
+            ),
+        )
+    }
+
+    private class FakePlatform(override val id: PlatformId) : GamePlatform {
+        override val gameCount = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
+        override val isConfigured = kotlinx.coroutines.flow.MutableStateFlow(false)
     }
 
     private fun game(

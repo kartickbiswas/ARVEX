@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -28,8 +31,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -56,21 +57,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.arvex.gaming.R
 import com.arvex.gaming.core.data.game.GameIconProvider
@@ -78,6 +79,7 @@ import com.arvex.gaming.core.designsystem.component.ArvexEmptyState
 import com.arvex.gaming.core.designsystem.component.ArvexScreenScaffold
 import com.arvex.gaming.core.domain.GameCandidate
 import com.arvex.gaming.core.domain.GameDiscoveryFailure
+import com.arvex.gaming.core.domain.PlatformId
 import com.arvex.gaming.core.model.Game
 import com.arvex.gaming.core.model.PackageName
 import com.arvex.gaming.navigation.ArvexWidthClass
@@ -94,28 +96,43 @@ const val GameSpaceSearchTestTag: String = "arvex.gamespace.search"
 /** Stable hook for the compact add action, including its 48 dp touch target. */
 const val GameSpaceAddButtonTestTag: String = "arvex.gamespace.add"
 
-/** Stable hook for the filter action inside the search field. */
+/** Stable hook for the independently clickable filter action inside the search field. */
 const val GameSpaceSearchFilterTestTag: String = "arvex.gamespace.search_filter"
-
-/** Stable hook for the independent filter action in the bottom control row. */
-const val GameSpaceBottomFilterTestTag: String = "arvex.gamespace.bottom_filter"
 
 /** Stable hook for the current-sort control. */
 const val GameSpaceSortControlTestTag: String = "arvex.gamespace.sort"
 
-/** Stable hook for one library tab. */
-internal fun gameSpaceTabTestTag(tab: GameSpaceTab): String =
-    "arvex.gamespace.tab.${tab.name}"
+/** Stable hook for the platform selector row. */
+const val GameSpacePlatformRowTestTag: String = "arvex.gamespace.platforms"
+
+/** Stable hook for the Refresh library row in the filter sheet. */
+const val GameSpaceRefreshTestTag: String = "arvex.gamespace.refresh"
+
+/** Stable hook for one platform card in the horizontally scrollable selector. */
+internal fun gameSpacePlatformTestTag(platformId: PlatformId): String =
+    "arvex.gamespace.platform.${platformId.value}"
 
 /** Stable hook for one library card, keyed by package identity. */
 internal fun gameSpaceCardTestTag(packageName: PackageName): String =
     "arvex.gamespace.card.${packageName.value}"
 
-/** Stable hook for a card's launcher artwork, so a test can prove the icon was really drawn. */
+/** Stable hook for a card's launcher artwork, so a test can prove the circular icon was really drawn. */
 internal const val GameSpaceArtworkTestTag: String = "arvex.gamespace.artwork"
 
-/** Portrait cover proportion taken from the approved reference cards. */
-private const val CARD_ARTWORK_ASPECT_RATIO = 0.68f
+/** Stable hook for the circular artwork container; a test proves it is square, never oval. */
+internal const val GameSpaceArtworkContainerTestTag: String = "arvex.gamespace.artwork_container"
+
+/** Stable hook for the installed indicator badge. */
+internal const val GameSpaceInstalledBadgeTestTag: String = "arvex.gamespace.installed_badge"
+
+/** The media area of every card is exactly 3:4; the title section sits below it. */
+private const val CARD_MEDIA_ASPECT_RATIO = 0.75f
+
+/** Share of the card width the circular launcher icon may occupy. */
+private const val CARD_ICON_WIDTH_FRACTION = 0.58f
+
+/** Minimum title-section height: two lines at the default font scale. */
+private val CARD_TITLE_MIN_HEIGHT = 56.dp
 
 /**
  * The installed-game library.
@@ -123,9 +140,9 @@ private const val CARD_ARTWORK_ASPECT_RATIO = 0.68f
  * The composable is stateless: every value comes from [state] and every action leaves through a
  * callback, so a test can render any phase without a repository, a device or a real scan.
  *
- * Layout follows the reference: a compact app bar, underlined library tabs, a pill search field and
- * a portrait card grid with pinned sort/filter controls. The global ARVEX navigation remains owned by
- * the shell; only this screen's back affordance is wired through [onNavigateBack].
+ * Layout: a compact header (title + add only; Game Space is a top-level destination), a
+ * horizontally scrollable platform selector showing only configured platforms, a rounded search
+ * field with an independent filter action, an adaptive portrait grid and a pinned sort row.
  *
  * @param iconProvider optional; `null` renders the approved fallback artwork, which keeps the screen
  *   testable without `PackageManager`.
@@ -137,14 +154,13 @@ fun GameSpaceScreen(
     onClearQuery: () -> Unit,
     onSortOrderChange: (GameSortOrder) -> Unit,
     onFilterChange: (GameAvailabilityFilter) -> Unit,
-    onSourceSelect: (GameSpaceSource) -> Unit,
+    onFavoritesOnlyChange: (Boolean) -> Unit,
+    onPlatformSelect: (PlatformId) -> Unit,
     onRefresh: () -> Unit,
     onOpenAddGames: () -> Unit,
     onDismissMessage: () -> Unit,
     modifier: Modifier = Modifier,
-    onNavigateBack: () -> Unit = {},
     onToggleFavorite: (Game) -> Unit = {},
-    onTabSelect: (GameSpaceTab) -> Unit = {},
     candidates: GameCandidatesUiState = GameCandidatesUiState.Closed,
     onAddGame: (GameCandidate) -> Unit = {},
     onDismissAddGames: () -> Unit = {},
@@ -156,13 +172,9 @@ fun GameSpaceScreen(
         ArvexWidthClass.Medium -> ArvexSpacing.screenMedium
         ArvexWidthClass.Expanded -> ArvexSpacing.screenExpanded
     }
-    val appBarPadding = (horizontalPadding - ArvexSpacing.medium)
-        .coerceAtLeast(ArvexSpacing.extraSmall)
-
     var isFilterSheetVisible by remember { mutableStateOf(false) }
-    val searchFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
+    val isAndroidSelected = state.selectedPlatformId == PlatformId.Android
 
     ArvexScreenScaffold(
         modifier = modifier,
@@ -174,56 +186,55 @@ fun GameSpaceScreen(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
                     .widthIn(max = CONTENT_MAX_WIDTH)
                     .fillMaxSize(),
             ) {
-                GameSpaceTopBar(
-                    availableSources = state.availableSources,
-                    selectedSource = state.selectedSource,
-                    onNavigateBack = onNavigateBack,
-                    onAddGames = onOpenAddGames,
-                    onSearchClick = {
-                        searchFocusRequester.requestFocus()
-                        keyboardController?.show()
-                    },
-                    onRefresh = onRefresh,
-                    onSourceSelect = onSourceSelect,
-                    modifier = Modifier.padding(horizontal = appBarPadding),
+                // A short window (phone landscape) cannot afford the stacked header, platform
+                // selector and search field: they used to push the library almost out of view.
+                val isShortWindow = maxHeight < GAMESPACE_COMPACT_HEIGHT_DP.dp
+                val sharesControlRow = gamespaceSharesControlRow(
+                    widthDp = maxWidth.value.toInt(),
+                    heightDp = maxHeight.value.toInt(),
                 )
+                val sectionSpacing =
+                    if (isShortWindow) ArvexSpacing.extraSmall else ArvexSpacing.medium
 
-                GameSpaceTabs(
-                    selectedTab = state.selectedTab,
-                    onTabSelect = { tab ->
-                        // Leaving the search field should not leave the keyboard covering the
-                        // selected tab's content.
-                        focusManager.clearFocus()
-                        onTabSelect(tab)
-                    },
-                    modifier = Modifier.padding(horizontal = horizontalPadding),
-                )
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    GameSpaceTopBar(
+                        onAddGames = onOpenAddGames,
+                        compactHeight = isShortWindow,
+                        modifier = Modifier.padding(horizontal = horizontalPadding),
+                    )
 
-                GameSpaceSearchField(
-                    query = state.query,
-                    filter = state.filter,
-                    onQueryChange = onQueryChange,
-                    onClearQuery = onClearQuery,
-                    onFilterClick = {
-                        focusManager.clearFocus()
-                        isFilterSheetVisible = true
-                    },
-                    focusRequester = searchFocusRequester,
-                    modifier = Modifier.padding(
-                        start = horizontalPadding,
-                        end = horizontalPadding,
-                        top = ArvexSpacing.medium,
-                        bottom = ArvexSpacing.small,
-                    ),
-                )
+                    GameSpaceControls(
+                        platforms = state.platforms,
+                        selectedPlatformId = state.selectedPlatformId,
+                        query = state.query,
+                        filter = state.filter,
+                        favoritesOnly = state.favoritesOnly,
+                        onPlatformSelect = { platformId ->
+                            // Leaving the search field should not leave the keyboard covering the
+                            // newly selected platform's content.
+                            focusManager.clearFocus()
+                            onPlatformSelect(platformId)
+                        },
+                        onQueryChange = onQueryChange,
+                        onClearQuery = onClearQuery,
+                        onFilterClick = {
+                            focusManager.clearFocus()
+                            isFilterSheetVisible = true
+                        },
+                        horizontalPadding = horizontalPadding,
+                        sharesRow = sharesControlRow,
+                        sectionSpacing = sectionSpacing,
+                    )
 
                 if (
-                    state.selectedTab != GameSpaceTab.Favorites &&
+                    !state.isFavoritesFilterActive &&
                     state.favoriteState is GameSpaceFavoritesUiState.Failed
                 ) {
                     Text(
@@ -255,7 +266,7 @@ fun GameSpaceScreen(
                         .weight(1f),
                 ) {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(rememberColumnCount(widthClass)),
+                        columns = GridCells.Adaptive(minSize = GAMESPACE_MIN_CARD_WIDTH_DP.dp),
                         modifier = Modifier
                             .fillMaxSize()
                             .testTag(GameSpaceGridTestTag),
@@ -268,11 +279,6 @@ fun GameSpaceScreen(
                         verticalArrangement = Arrangement.spacedBy(ArvexSpacing.medium),
                     ) {
                         when {
-                            state.selectedTab == GameSpaceTab.Collections ->
-                                item(span = { GridItemSpan(maxLineSpan) }) {
-                                    GameSpaceCollectionsState()
-                                }
-
                             !state.isLoaded -> item(span = { GridItemSpan(maxLineSpan) }) {
                                 GameSpaceStatusPanel(
                                     phase = state.phase,
@@ -280,28 +286,33 @@ fun GameSpaceScreen(
                                 )
                             }
 
-                            state.selectedTab == GameSpaceTab.Favorites &&
+                            !isAndroidSelected -> item(span = { GridItemSpan(maxLineSpan) }) {
+                                GameSpacePlatformEmptyState()
+                            }
+
+                            state.favoritesOnly &&
                                 state.favoriteState is GameSpaceFavoritesUiState.Loading ->
                                 item(span = { GridItemSpan(maxLineSpan) }) {
                                     GameSpaceFavoritesLoadingState()
                                 }
 
-                            state.selectedTab == GameSpaceTab.Favorites &&
+                            state.favoritesOnly &&
                                 state.favoriteState is GameSpaceFavoritesUiState.Failed ->
                                 item(span = { GridItemSpan(maxLineSpan) }) {
                                     GameSpaceFavoritesFailedState()
                                 }
 
-                            state.selectedTab == GameSpaceTab.Favorites &&
+                            state.favoritesOnly &&
                                 state.favoriteState is GameSpaceFavoritesUiState.Available &&
                                 state.favoriteState.packages.isEmpty() ->
                                 item(span = { GridItemSpan(maxLineSpan) }) {
                                     GameSpaceFavoritesEmptyState()
                                 }
 
-                            state.selectedTab == GameSpaceTab.Favorites &&
+                            state.favoritesOnly &&
                                 state.favoriteState is GameSpaceFavoritesUiState.Available &&
-                                state.installedFavoriteCount == 0 ->
+                                state.installedFavoriteCount == 0 &&
+                                state.games.isEmpty() ->
                                 item(span = { GridItemSpan(maxLineSpan) }) {
                                     GameSpaceFavoritesNotInstalledState()
                                 }
@@ -320,10 +331,10 @@ fun GameSpaceScreen(
                                     title = stringResource(R.string.gamespace_no_matches_title),
                                     // The explanation must describe what is actually hiding games.
                                     message = stringResource(
-                                        if (state.isSearchActive) {
-                                            R.string.gamespace_no_matches_message
-                                        } else {
-                                            R.string.gamespace_no_matches_filter_message
+                                        when {
+                                            state.isSearchActive -> R.string.gamespace_no_matches_message
+                                            state.isFavoritesFilterActive -> R.string.gamespace_no_matches_filter_message
+                                            else -> R.string.gamespace_no_matches_filter_message
                                         },
                                     ),
                                     // The action must undo whatever is actually hiding games, so it
@@ -337,6 +348,7 @@ fun GameSpaceScreen(
                                     onActionClick = {
                                         onClearQuery()
                                         onFilterChange(GameAvailabilityFilter.All)
+                                        onFavoritesOnlyChange(false)
                                     },
                                 )
                             }
@@ -362,19 +374,19 @@ fun GameSpaceScreen(
                     }
                 }
 
-                GameSpaceBottomControls(
+                GameSpaceSortRow(
                     sortOrder = state.sortOrder,
-                    filter = state.filter,
                     onSortOrderChange = onSortOrderChange,
-                    onFilterClick = {
-                        focusManager.clearFocus()
-                        isFilterSheetVisible = true
-                    },
                     modifier = Modifier.padding(
                         horizontal = horizontalPadding,
-                        vertical = ArvexSpacing.medium,
+                        vertical = if (isShortWindow) {
+                            ArvexSpacing.extraSmall
+                        } else {
+                            ArvexSpacing.medium
+                        },
                     ),
                 )
+                }
             }
         }
     }
@@ -382,7 +394,10 @@ fun GameSpaceScreen(
     if (isFilterSheetVisible) {
         GameSpaceFilterSheet(
             filter = state.filter,
+            favoritesOnly = state.favoritesOnly,
             onFilterChange = onFilterChange,
+            onFavoritesOnlyChange = onFavoritesOnlyChange,
+            onRefresh = onRefresh,
             onDismiss = { isFilterSheetVisible = false },
         )
     }
@@ -399,122 +414,117 @@ fun GameSpaceScreen(
 }
 
 /**
- * Compact reference app bar: back, title, a small add action, search and overflow.
+ * The platform selector and the search field.
  *
- * Refresh lives in the overflow so it is available without the permanent header button the
- * reference omits. The source list is also honest: only sources the pipeline actually provides are
- * offered, and the current one is checked.
+ * A tall window stacks them, because vertical room is cheap. A short window (phone landscape) puts
+ * them side by side and hides the "Platforms" heading, so the library keeps the remaining height.
+ * Below [GAMESPACE_SHARED_CONTROLS_MIN_WIDTH_DP] the short window stacks them anyway: two narrow
+ * controls would be worse than a shorter library.
+ */
+@Composable
+private fun GameSpaceControls(
+    platforms: List<GameSpacePlatformItem>,
+    selectedPlatformId: PlatformId,
+    query: String,
+    filter: GameAvailabilityFilter,
+    favoritesOnly: Boolean,
+    onPlatformSelect: (PlatformId) -> Unit,
+    onQueryChange: (String) -> Unit,
+    onClearQuery: () -> Unit,
+    onFilterClick: () -> Unit,
+    horizontalPadding: Dp,
+    sharesRow: Boolean,
+    sectionSpacing: Dp,
+) {
+    if (sharesRow) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = horizontalPadding,
+                    end = horizontalPadding,
+                    top = sectionSpacing,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(ArvexSpacing.medium),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GameSpacePlatformSelector(
+                platforms = platforms,
+                selectedPlatformId = selectedPlatformId,
+                onPlatformSelect = onPlatformSelect,
+                showTitle = false,
+                modifier = Modifier.weight(1f),
+            )
+            GameSpaceSearchField(
+                query = query,
+                filter = filter,
+                favoritesOnly = favoritesOnly,
+                onQueryChange = onQueryChange,
+                onClearQuery = onClearQuery,
+                onFilterClick = onFilterClick,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    } else {
+        GameSpacePlatformSelector(
+            platforms = platforms,
+            selectedPlatformId = selectedPlatformId,
+            onPlatformSelect = onPlatformSelect,
+            modifier = Modifier.padding(
+                start = horizontalPadding,
+                end = horizontalPadding,
+                top = sectionSpacing,
+            ),
+        )
+        GameSpaceSearchField(
+            query = query,
+            filter = filter,
+            favoritesOnly = favoritesOnly,
+            onQueryChange = onQueryChange,
+            onClearQuery = onClearQuery,
+            onFilterClick = onFilterClick,
+            modifier = Modifier.padding(
+                start = horizontalPadding,
+                end = horizontalPadding,
+                top = sectionSpacing,
+                bottom = ArvexSpacing.small,
+            ),
+        )
+    }
+}
+
+/**
+ * Minimal header: the Game Space title and the compact add action only.
+ *
+ * Game Space is a top-level destination, so there is no back action. The redundant header search
+ * action is gone because the rounded search field below it is always visible. Library refresh lives
+ * in the filter sheet, since the approved header holds no overflow menu. The title starts on the
+ * same content edge as everything below it.
  */
 @Composable
 private fun GameSpaceTopBar(
-    availableSources: List<GameSpaceSource>,
-    selectedSource: GameSpaceSource,
-    onNavigateBack: () -> Unit,
     onAddGames: () -> Unit,
-    onSearchClick: () -> Unit,
-    onRefresh: () -> Unit,
-    onSourceSelect: (GameSpaceSource) -> Unit,
     modifier: Modifier = Modifier,
+    compactHeight: Boolean = false,
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
-
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp),
+            .heightIn(min = if (compactHeight) 48.dp else 56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onNavigateBack) {
-            Icon(
-                painter = painterResource(R.drawable.arvex_icon_back),
-                contentDescription = stringResource(R.string.gamespace_back),
-                modifier = Modifier.size(22.dp),
-            )
-        }
-
         Text(
             text = stringResource(R.string.gamespace_title),
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = ArvexSpacing.extraSmall),
+            modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.titleLarge,
             color = ArvexColors.onBackground,
             // Two lines keep the destination title readable at 200% font scale without hiding
-            // the search and overflow actions.
+            // the add action.
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
 
         GameSpaceAddButton(onClick = onAddGames)
-
-        IconButton(onClick = onSearchClick) {
-            Icon(
-                painter = painterResource(R.drawable.arvex_icon_search),
-                contentDescription = stringResource(R.string.gamespace_search_action),
-                modifier = Modifier.size(22.dp),
-                tint = ArvexColors.onBackground,
-            )
-        }
-
-        Box {
-            IconButton(onClick = { menuExpanded = true }) {
-                Icon(
-                    painter = painterResource(R.drawable.arvex_icon_more_vert),
-                    contentDescription = stringResource(R.string.gamespace_more_options),
-                    modifier = Modifier.size(22.dp),
-                    tint = ArvexColors.onBackground,
-                )
-            }
-
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false },
-                containerColor = ArvexColors.surfaceElevated,
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.gamespace_refresh)) },
-                    onClick = {
-                        menuExpanded = false
-                        onRefresh()
-                    },
-                )
-                HorizontalDivider(color = ArvexColors.outline)
-                availableSources.forEach { source ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(
-                                    R.string.gamespace_source_item,
-                                    stringResource(source.labelRes()),
-                                ),
-                            )
-                        },
-                        onClick = {
-                            menuExpanded = false
-                            onSourceSelect(source)
-                        },
-                        leadingIcon = {
-                            Icon(
-                                painter = painterResource(R.drawable.arvex_icon_phone),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = ArvexColors.onSurfaceVariant,
-                            )
-                        },
-                        trailingIcon = {
-                            if (source == selectedSource) {
-                                Icon(
-                                    painter = painterResource(R.drawable.arvex_icon_check),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = ArvexColors.success,
-                                )
-                            }
-                        },
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -552,68 +562,98 @@ private fun GameSpaceAddButton(onClick: () -> Unit) {
 }
 
 /**
- * Compact underlined library tabs.
+ * Horizontally scrollable platform selector.
  *
- * A custom row is used instead of a fixed-height tab component so labels can wrap at 200% font
- * scale instead of being clipped. Each tab keeps a 48 dp minimum target.
+ * Only platforms the registry currently offers are shown: Android always, and any external
+ * platform only after successful Portal configuration. Each card shows the platform glyph, its
+ * name and its real game count (no number while the count is unknown). The selected card carries
+ * a restrained crimson border, a filled container and a selected accessibility state, so
+ * selection never relies on color alone. Every card keeps a 48 dp minimum target.
  */
 @Composable
-private fun GameSpaceTabs(
-    selectedTab: GameSpaceTab,
-    onTabSelect: (GameSpaceTab) -> Unit,
+private fun GameSpacePlatformSelector(
+    platforms: List<GameSpacePlatformItem>,
+    selectedPlatformId: PlatformId,
+    onPlatformSelect: (PlatformId) -> Unit,
     modifier: Modifier = Modifier,
+    showTitle: Boolean = true,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            GameSpaceTab.entries.forEach { tab ->
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = ArvexSpacing.minTouchTarget)
-                        .testTag(gameSpaceTabTestTag(tab))
-                        .selectable(
-                            selected = tab == selectedTab,
-                            role = Role.Tab,
-                            onClick = { onTabSelect(tab) },
-                        )
-                        .padding(
-                            horizontal = ArvexSpacing.extraSmall,
-                            vertical = ArvexSpacing.small,
-                        ),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        text = stringResource(tab.labelRes()),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = if (tab == selectedTab) {
-                            ArvexColors.onBackground
-                        } else {
-                            ArvexColors.onSurfaceVariant
-                        },
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+        if (showTitle) {
+            Text(
+                text = stringResource(R.string.gamespace_platforms_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = ArvexColors.onBackground,
+            )
         }
 
-        Row(modifier = Modifier.fillMaxWidth()) {
-            GameSpaceTab.entries.forEach { tab ->
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.Center,
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = if (showTitle) ArvexSpacing.small else 0.dp)
+                .testTag(GameSpacePlatformRowTestTag),
+            horizontalArrangement = Arrangement.spacedBy(ArvexSpacing.small),
+        ) {
+            items(
+                items = platforms,
+                key = { item -> item.id.value },
+            ) { item ->
+                val isSelected = item.id == selectedPlatformId
+                val name = stringResource(platformLabelRes(item.id))
+                val description = when {
+                    isSelected && item.gameCount != null ->
+                        stringResource(R.string.gamespace_platform_selected, name, item.gameCount)
+
+                    isSelected -> stringResource(R.string.gamespace_platform_selected_unknown, name)
+                    item.gameCount != null ->
+                        stringResource(R.string.gamespace_platform_unselected, name, item.gameCount)
+
+                    else -> stringResource(R.string.gamespace_platform_unselected_unknown, name)
+                }
+                Surface(
+                    onClick = { onPlatformSelect(item.id) },
+                    modifier = Modifier
+                        .heightIn(min = ArvexSpacing.minTouchTarget)
+                        .testTag(gameSpacePlatformTestTag(item.id))
+                                            .semantics {
+                        contentDescription = description
+                        selected = isSelected
+                    },
+                    shape = RoundedCornerShape(ArvexSpacing.large),
+                    color = if (isSelected) ArvexColors.primaryContainer else ArvexColors.surfaceElevated,
+                    contentColor = if (isSelected) ArvexColors.onBackground else ArvexColors.onSurfaceVariant,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (isSelected) ArvexColors.primary else ArvexColors.outline,
+                    ),
                 ) {
-                    if (tab == selectedTab) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.72f)
-                                .height(2.dp)
-                                .background(ArvexColors.primary),
+                    Row(
+                        modifier = Modifier.padding(
+                            horizontal = ArvexSpacing.large,
+                            vertical = ArvexSpacing.medium,
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(ArvexSpacing.small),
+                    ) {
+                        Icon(
+                            painter = painterResource(platformIconRes(item.id)),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = if (isSelected) ArvexColors.accentText else ArvexColors.onSurfaceVariant,
                         )
-                    } else {
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = name,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (item.gameCount != null) {
+                            Text(
+                                text = item.gameCount.toString(),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (isSelected) ArvexColors.accentText else ArvexColors.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
@@ -624,18 +664,18 @@ private fun GameSpaceTabs(
 /**
  * Search with the filter control inside the field.
  *
- * The search icon in the app bar requests focus on this field. Both trailing actions keep their own
- * 48 dp target and their own description; the filter sheet clears focus first so it never fights the
+ * The search icon sits on the left and the filter action on the right, each keeping its own
+ * 48 dp target and description. The filter sheet clears focus first so it never fights the
  * keyboard.
  */
 @Composable
 private fun GameSpaceSearchField(
     query: String,
     filter: GameAvailabilityFilter,
+    favoritesOnly: Boolean,
     onQueryChange: (String) -> Unit,
     onClearQuery: () -> Unit,
     onFilterClick: () -> Unit,
-    focusRequester: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
     OutlinedTextField(
@@ -643,8 +683,7 @@ private fun GameSpaceSearchField(
         onValueChange = onQueryChange,
         modifier = modifier
             .fillMaxWidth()
-            .testTag(GameSpaceSearchTestTag)
-            .focusRequester(focusRequester),
+            .testTag(GameSpaceSearchTestTag),
         singleLine = true,
         placeholder = {
             Text(
@@ -677,6 +716,7 @@ private fun GameSpaceSearchField(
                 }
                 GameSpaceInlineFilterButton(
                     filter = filter,
+                    favoritesOnly = favoritesOnly,
                     onClick = onFilterClick,
                 )
             }
@@ -699,10 +739,11 @@ private fun GameSpaceSearchField(
 @Composable
 private fun GameSpaceInlineFilterButton(
     filter: GameAvailabilityFilter,
+    favoritesOnly: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val activeFilter = activeFilterLabel(filter)
+    val activeFilter = activeFilterLabel(filter, favoritesOnly)
     IconButton(
         onClick = onClick,
         modifier = modifier
@@ -726,151 +767,92 @@ private fun GameSpaceInlineFilterButton(
 }
 
 /**
- * The pinned bottom control row: the current sort mode on the left, an independent availability
- * filter on the right. Sorting opens a small menu instead of adding another permanent control.
+ * The pinned bottom sorting row: `Sort by: [current option]` with a dropdown indicator.
+ *
+ * Filtering lives solely in the search field above, so this row holds no filter action. Sorting
+ * opens a small menu instead of adding another permanent control.
  */
 @Composable
-private fun GameSpaceBottomControls(
+private fun GameSpaceSortRow(
     sortOrder: GameSortOrder,
-    filter: GameAvailabilityFilter,
     onSortOrderChange: (GameSortOrder) -> Unit,
-    onFilterClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ArvexSpacing.medium),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(modifier = Modifier.weight(1f)) {
-            var menuExpanded by remember { mutableStateOf(false) }
+    Box(modifier = modifier.fillMaxWidth()) {
+        var menuExpanded by remember { mutableStateOf(false) }
 
-            Surface(
-                onClick = {
-                    focusManager.clearFocus()
-                    menuExpanded = true
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp)
-                    .testTag(GameSpaceSortControlTestTag),
-                shape = RoundedCornerShape(ArvexSpacing.large),
-                color = ArvexColors.surfaceElevated,
-                contentColor = ArvexColors.onBackground,
-                border = BorderStroke(1.dp, ArvexColors.outline),
-            ) {
-                Row(
-                    modifier = Modifier.padding(
-                        horizontal = ArvexSpacing.large,
-                        vertical = ArvexSpacing.medium,
-                    ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(
-                            R.string.gamespace_sort_summary,
-                            stringResource(sortOrder.labelRes()),
-                        ),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(modifier = Modifier.size(ArvexSpacing.small))
-                    Icon(
-                        painter = painterResource(R.drawable.arvex_icon_chevron_right),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = ArvexColors.onSurfaceVariant,
-                    )
-                }
-            }
-
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false },
-                containerColor = ArvexColors.surfaceElevated,
-            ) {
-                GameSortOrder.entries.forEach { order ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(order.labelRes())) },
-                        onClick = {
-                            menuExpanded = false
-                            onSortOrderChange(order)
-                        },
-                        leadingIcon = {
-                            if (order == sortOrder) {
-                                Icon(
-                                    painter = painterResource(R.drawable.arvex_icon_check),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = ArvexColors.success,
-                                )
-                            } else {
-                                Spacer(modifier = Modifier.size(18.dp))
-                            }
-                        },
-                    )
-                }
-            }
-        }
-
-        GameSpaceBottomFilterButton(
-            filter = filter,
-            onClick = onFilterClick,
-        )
-    }
-}
-
-@Composable
-private fun GameSpaceBottomFilterButton(
-    filter: GameAvailabilityFilter,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val activeFilter = activeFilterLabel(filter)
-    Surface(
-        onClick = onClick,
-        modifier = modifier
-            .size(52.dp)
-            .testTag(GameSpaceBottomFilterTestTag),
-        shape = RoundedCornerShape(ArvexSpacing.large),
-        color = if (activeFilter == null) {
-            ArvexColors.surfaceElevated
-        } else {
-            ArvexColors.primaryContainer
-        },
-        contentColor = if (activeFilter == null) {
-            ArvexColors.onSurfaceVariant
-        } else {
-            ArvexColors.accentText
-        },
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (activeFilter == null) ArvexColors.outline else ArvexColors.primary,
-        ),
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
+        Surface(
+            onClick = {
+                focusManager.clearFocus()
+                menuExpanded = true
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                // A short window keeps the pinned row, still at the 48 dp touch target.
+                .heightIn(min = 48.dp)
+                .testTag(GameSpaceSortControlTestTag),
+            shape = RoundedCornerShape(ArvexSpacing.large),
+            color = ArvexColors.surfaceElevated,
+            contentColor = ArvexColors.onBackground,
+            border = BorderStroke(1.dp, ArvexColors.outline),
         ) {
-            Icon(
-                painter = painterResource(R.drawable.arvex_icon_filter),
-                contentDescription = when (activeFilter) {
-                    null -> stringResource(R.string.gamespace_filter_bottom)
-                    else -> stringResource(R.string.gamespace_filter_bottom_active, activeFilter)
-                },
-                modifier = Modifier.size(22.dp),
-            )
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = ArvexSpacing.large,
+                    vertical = ArvexSpacing.medium,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.gamespace_sort_summary,
+                        stringResource(sortOrder.labelRes()),
+                    ),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.size(ArvexSpacing.small))
+                Icon(
+                    painter = painterResource(R.drawable.arvex_icon_chevron_down),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = ArvexColors.onSurfaceVariant,
+                )
+            }
+        }
+
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            containerColor = ArvexColors.surfaceElevated,
+        ) {
+            GameSortOrder.entries.forEach { order ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(order.labelRes())) },
+                    onClick = {
+                        menuExpanded = false
+                        onSortOrderChange(order)
+                    },
+                    leadingIcon = {
+                        if (order == sortOrder) {
+                            Icon(
+                                painter = painterResource(R.drawable.arvex_icon_check),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = ArvexColors.success,
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.size(18.dp))
+                        }
+                    },
+                )
+            }
         }
     }
 }
-
-/** 3 / 4 / 6 columns, exactly the approved design-system guidance for installed games. */
-@Composable
-private fun rememberColumnCount(widthClass: ArvexWidthClass): Int =
-    remember(widthClass) { gamespaceColumnCount(widthClass) }
 
 /**
  * Loads one tile's artwork.
@@ -891,13 +873,20 @@ internal fun rememberGameArtwork(
 }
 
 /**
- * One library card: a portrait cover surface, the game title in a fixed-height panel and compact
- * installed/favorite indicators.
+ * One library card in the approved two-tone design.
  *
- * Launcher icons are the only artwork the application can read, so they are fitted, never cropped or
- * stretched, inside the same portrait cover area a real cover would occupy. A real cover is not
- * bundled or downloaded: the Store has no approved cover-art source yet. The favorite control is a
- * sibling overlay, so it never triggers a card action.
+ * Structure: a media section (3:4, the lighter surface) above a title section (the darker
+ * surface). The media section is the only part that is 3:4; the title adds its own height, so the
+ * whole card is taller than 3:4.
+ *
+ * Launcher icons are the only artwork the application can read today. Each one is fitted, never
+ * cropped or stretched, inside a circle sized from the card width. A future artwork source can fill
+ * the same media box with [ContentScale.Crop] without changing this card's structure; no artwork is
+ * downloaded, bundled or scraped now.
+ *
+ * Circles are built from a square box plus [CircleShape], so no parent constraint can turn them into
+ * ovals. The favorite control keeps a 48 dp touch target around its 32 dp badge. The favorite
+ * control is a sibling overlay, so it never triggers a card action.
  */
 @Composable
 internal fun GameSpaceGameCard(
@@ -909,22 +898,29 @@ internal fun GameSpaceGameCard(
     iconProvider: GameIconProvider? = null,
 ) {
     val artwork = rememberGameArtwork(iconProvider, game.packageName)
-    val titleLines = rememberReservedTitleLines()
 
-    Card(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .testTag(gameSpaceCardTestTag(game.packageName)),
-        shape = RoundedCornerShape(ArvexSpacing.medium),
-        colors = CardDefaults.cardColors(containerColor = ArvexColors.surfaceElevated),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            .clip(RoundedCornerShape(ArvexSpacing.medium))
+            .testTag(gameSpaceCardTestTag(game.packageName))
+            .semantics { contentDescription = game.displayName },
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(CARD_MEDIA_ASPECT_RATIO)
+                .background(ArvexColors.surfaceElevated),
+        ) {
+            // A fixed square size keeps the circle 1:1 whatever the cell width is.
+            val iconSize = (maxWidth * CARD_ICON_WIDTH_FRACTION).coerceIn(56.dp, 132.dp)
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(CARD_ARTWORK_ASPECT_RATIO)
-                    .background(ArvexColors.surface),
+                    .align(Alignment.Center)
+                    .size(iconSize)
+                    .clip(CircleShape)
+                    .background(ArvexColors.surface)
+                    .testTag(GameSpaceArtworkContainerTestTag),
                 contentAlignment = Alignment.Center,
             ) {
                 if (artwork != null) {
@@ -933,7 +929,8 @@ internal fun GameSpaceGameCard(
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .size(56.dp)
+                            .fillMaxSize()
+                            .clip(CircleShape)
                             .testTag(GameSpaceArtworkTestTag),
                     )
                 } else {
@@ -941,83 +938,86 @@ internal fun GameSpaceGameCard(
                         painter = painterResource(R.drawable.arvex_nav_gamepad),
                         contentDescription = null,
                         tint = ArvexColors.onSurfaceVariant,
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(iconSize * 0.5f),
                     )
-                }
-
-                if (isInstalled) {
-                    GameSpaceInstalledBadge(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(ArvexSpacing.small),
-                    )
-                }
-
-                if (isFavorite != null) {
-                    IconButton(
-                        onClick = onToggleFavorite,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(ArvexSpacing.extraSmall)
-                            .size(ArvexSpacing.minTouchTarget),
-                    ) {
-                        // Quiet 28 dp badge inside the 48 dp touch target.
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .background(
-                                    color = ArvexColors.background.copy(alpha = 0.82f),
-                                    shape = CircleShape,
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                painter = painterResource(
-                                    if (isFavorite) R.drawable.arvex_icon_favorite_filled
-                                    else R.drawable.arvex_icon_favorite_outline,
-                                ),
-                                contentDescription = stringResource(
-                                    if (isFavorite) R.string.gamespace_remove_favorite
-                                    else R.string.gamespace_add_favorite,
-                                    game.displayName,
-                                ),
-                                modifier = Modifier.size(15.dp),
-                                tint = if (isFavorite) {
-                                    ArvexColors.accentText
-                                } else {
-                                    ArvexColors.onSurfaceVariant
-                                },
-                            )
-                        }
-                    }
                 }
             }
 
+            if (isInstalled) {
+                GameSpaceInstalledBadge(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(ArvexSpacing.small),
+                )
+            }
+
+            if (isFavorite != null) {
+                IconButton(
+                    onClick = onToggleFavorite,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(ArvexSpacing.minTouchTarget),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(ArvexColors.background.copy(alpha = 0.82f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (isFavorite) R.drawable.arvex_icon_favorite_filled
+                                else R.drawable.arvex_icon_favorite_outline,
+                            ),
+                            contentDescription = stringResource(
+                                if (isFavorite) R.string.gamespace_remove_favorite
+                                else R.string.gamespace_add_favorite,
+                                game.displayName,
+                            ),
+                            modifier = Modifier.size(18.dp),
+                            tint = if (isFavorite) {
+                                ArvexColors.accentText
+                            } else {
+                                ArvexColors.onBackground
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = CARD_TITLE_MIN_HEIGHT)
+                .background(ArvexColors.surface)
+                .padding(
+                    horizontal = ArvexSpacing.medium,
+                    vertical = ArvexSpacing.small,
+                ),
+            contentAlignment = Alignment.CenterStart,
+        ) {
             Text(
                 text = game.displayName,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        horizontal = ArvexSpacing.small,
-                        vertical = ArvexSpacing.small,
-                    ),
-                // Every card reserves exactly the same title height, so a short name and a
-                // long one can never change their card's size.
-                minLines = titleLines,
-                maxLines = titleLines,
-                overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleSmall,
                 color = ArvexColors.onBackground,
+                // Two lines keep every card's title section the same height; longer names end
+                // in an ellipsis instead of changing the grid rhythm.
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
-/** A compact installed marker; the check glyph carries the meaning for TalkBack. */
+/** A compact circular installed marker; the check glyph carries the meaning for TalkBack. */
 @Composable
 private fun GameSpaceInstalledBadge(modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier.size(22.dp),
+        modifier = modifier
+            .size(26.dp)
+            .testTag(GameSpaceInstalledBadgeTestTag),
         shape = CircleShape,
         color = ArvexColors.background.copy(alpha = 0.86f),
         contentColor = ArvexColors.success,
@@ -1029,26 +1029,10 @@ private fun GameSpaceInstalledBadge(modifier: Modifier = Modifier) {
             Icon(
                 painter = painterResource(R.drawable.arvex_icon_check),
                 contentDescription = stringResource(R.string.gamespace_installed),
-                modifier = Modifier.size(13.dp),
+                modifier = Modifier.size(16.dp),
                 tint = ArvexColors.success,
             )
         }
-    }
-}
-
-/**
- * Two reserved title lines at the default font scale, more when the user scales text up.
- *
- * The count only ever depends on the font scale, never on a game's name, so every card in one grid
- * reserves the same height while long names still wrap instead of being cut off.
- */
-@Composable
-private fun rememberReservedTitleLines(): Int {
-    val fontScale = LocalDensity.current.fontScale
-    return when {
-        fontScale <= 1.3f -> 2
-        fontScale <= 1.75f -> 3
-        else -> 4
     }
 }
 
@@ -1103,10 +1087,10 @@ private fun GameSpaceFavoritesNotInstalledState() {
 }
 
 @Composable
-private fun GameSpaceCollectionsState() {
+private fun GameSpacePlatformEmptyState() {
     ArvexEmptyState(
-        title = stringResource(R.string.gamespace_collections_title),
-        message = stringResource(R.string.gamespace_collections_message),
+        title = stringResource(R.string.gamespace_platform_empty_title),
+        message = stringResource(R.string.gamespace_platform_empty),
     )
 }
 
@@ -1114,7 +1098,10 @@ private fun GameSpaceCollectionsState() {
 @Composable
 private fun GameSpaceFilterSheet(
     filter: GameAvailabilityFilter,
+    favoritesOnly: Boolean,
     onFilterChange: (GameAvailabilityFilter) -> Unit,
+    onFavoritesOnlyChange: (Boolean) -> Unit,
+    onRefresh: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -1167,6 +1154,60 @@ private fun GameSpaceFilterSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = ArvexSpacing.minTouchTarget),
+                )
+            }
+
+            // Favorites stays reachable after the old Favorites tab was replaced by the platform
+            // selector. It composes with the availability choice above instead of replacing it.
+            FilterChip(
+                selected = favoritesOnly,
+                onClick = {
+                    onFavoritesOnlyChange(!favoritesOnly)
+                    onDismiss()
+                },
+                label = {
+                    Text(stringResource(R.string.gamespace_filter_favorites), style = MaterialTheme.typography.titleSmall)
+                },
+                leadingIcon = {
+                    if (favoritesOnly) {
+                        Icon(
+                            painter = painterResource(R.drawable.arvex_icon_check),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = ArvexColors.onBackground,
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.size(18.dp))
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = ArvexSpacing.minTouchTarget),
+            )
+
+            // Refresh lives here: the approved header holds only the title and Add, so the
+            // filter sheet is Refresh's permanent home instead of an overflow menu.
+            TextButton(
+                onClick = {
+                    onRefresh()
+                    onDismiss()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = ArvexSpacing.minTouchTarget)
+                    .testTag(GameSpaceRefreshTestTag),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.arvex_icon_refresh),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = ArvexColors.onBackground,
+                )
+                Spacer(modifier = Modifier.size(ArvexSpacing.small))
+                Text(
+                    text = stringResource(R.string.gamespace_refresh),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = ArvexColors.onBackground,
                 )
             }
         }
@@ -1471,16 +1512,29 @@ private fun GameCandidateRow(
 }
 
 @Composable
-private fun activeFilterLabel(filter: GameAvailabilityFilter): String? = when (filter) {
-    GameAvailabilityFilter.All -> null
-    GameAvailabilityFilter.Available -> stringResource(R.string.gamespace_filter_available)
-    GameAvailabilityFilter.Unavailable -> stringResource(R.string.gamespace_filter_unavailable)
-}
-
-private fun GameSpaceTab.labelRes(): Int = when (this) {
-    GameSpaceTab.AllGames -> R.string.gamespace_tab_all
-    GameSpaceTab.Favorites -> R.string.gamespace_tab_favorites
-    GameSpaceTab.Collections -> R.string.gamespace_tab_collections
+private fun activeFilterLabel(
+    filter: GameAvailabilityFilter,
+    favoritesOnly: Boolean = false,
+): String? {
+    val availabilityLabel = when (filter) {
+        GameAvailabilityFilter.All -> null
+        GameAvailabilityFilter.Available -> stringResource(R.string.gamespace_filter_available)
+        GameAvailabilityFilter.Unavailable -> stringResource(R.string.gamespace_filter_unavailable)
+    }
+    val favoritesLabel = if (favoritesOnly) {
+        stringResource(R.string.gamespace_filter_favorites)
+    } else {
+        null
+    }
+    // Return only the active option names here. The caller wraps them with the
+    // "Filter games, %1$s selected" string, so returning a wrapped string would
+    // nest it and the spoken label would never match the button.
+    return when {
+        availabilityLabel != null && favoritesLabel != null -> "$availabilityLabel, $favoritesLabel"
+        availabilityLabel != null -> availabilityLabel
+        favoritesLabel != null -> favoritesLabel
+        else -> null
+    }
 }
 
 private fun GameSortOrder.labelRes(): Int = when (this) {
@@ -1488,8 +1542,20 @@ private fun GameSortOrder.labelRes(): Int = when (this) {
     GameSortOrder.NameDescending -> R.string.gamespace_sort_name_za
 }
 
-private fun GameSpaceSource.labelRes(): Int = when (this) {
-    GameSpaceSource.Phone -> R.string.gamespace_source_phone
+private fun platformLabelRes(platformId: PlatformId): Int = when (platformId) {
+    PlatformId.Android -> R.string.gamespace_platform_android
+    PlatformId.Steam -> R.string.gamespace_platform_steam
+    PlatformId.Epic -> R.string.gamespace_platform_epic
+    PlatformId.Emulators -> R.string.gamespace_platform_emulators
+    else -> R.string.gamespace_platform_other
+}
+
+private fun platformIconRes(platformId: PlatformId): Int = when (platformId) {
+    PlatformId.Android -> R.drawable.arvex_icon_android
+    PlatformId.Steam -> R.drawable.arvex_icon_steam
+    PlatformId.Epic -> R.drawable.arvex_icon_epic
+    PlatformId.Emulators -> R.drawable.arvex_icon_emulator
+    else -> R.drawable.arvex_icon_platform_other
 }
 
 private val CONTENT_MAX_WIDTH = 1200.dp

@@ -18,11 +18,12 @@ import com.arvex.gaming.app.ArvexApplication
  * The ViewModel is scoped to this navigation destination. Its state is collected with
  * [collectAsStateWithLifecycle], so the upstream library scan stops while the screen is not visible
  * and resumes without a new scan during a short transition.
+ *
+ * Game Space is a top-level destination, so this route owns no back action.
  */
 @Composable
 fun GameSpaceRoute(
     modifier: Modifier = Modifier,
-    onNavigateBack: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val container = remember(context) {
@@ -36,6 +37,7 @@ fun GameSpaceRoute(
                 overridesRepository = container.userGameOverrides,
                 candidateSource = container.gameCandidates,
                 favoritesRepository = container.gameFavorites,
+                platformRegistry = container.gamePlatforms,
             )
         },
     )
@@ -51,15 +53,14 @@ fun GameSpaceRoute(
         onClearQuery = viewModel::onClearQuery,
         onSortOrderChange = viewModel::onSortOrderChange,
         onFilterChange = viewModel::onFilterChange,
-        onSourceSelect = viewModel::onSourceSelect,
+        onFavoritesOnlyChange = viewModel::onFavoritesOnlyChange,
+        onPlatformSelect = viewModel::onPlatformSelect,
         onRefresh = viewModel::refresh,
         onOpenAddGames = viewModel::openAddGames,
         onAddGame = viewModel::add,
         onDismissAddGames = viewModel::dismissAddGames,
         onDismissMessage = viewModel::dismissMessage,
         onToggleFavorite = viewModel::onToggleFavorite,
-        onNavigateBack = onNavigateBack,
-        onTabSelect = viewModel::onTabSelect,
         modifier = modifier,
     )
 }

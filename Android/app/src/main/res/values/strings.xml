@@ -29,22 +29,25 @@
     <string name="home_featured_title">Your library, in one place</string>
     <string name="home_featured_message">Your most recent ARVEX launch will be featured here.</string>
 
-    <!-- Game Space. Top bar, library tabs and the installed-game library. -->
+    <!-- Game Space. Top bar, platform selector and the installed-game library. -->
     <string name="gamespace_title">Game Space</string>
-    <string name="gamespace_back">Back</string>
     <string name="gamespace_add_games">Add games</string>
-    <string name="gamespace_search_action">Search games</string>
-    <string name="gamespace_more_options">More options</string>
-    <string name="gamespace_source_phone">Phone</string>
-    <string name="gamespace_source_item">Source: %1$s</string>
     <string name="gamespace_refresh">Refresh library</string>
-    <string name="gamespace_tab_all">All Games</string>
-    <string name="gamespace_tab_favorites">Favorites</string>
-    <string name="gamespace_tab_collections">Collections</string>
+    <string name="gamespace_platforms_title">Platforms</string>
+    <string name="gamespace_platform_android">Android</string>
+    <string name="gamespace_platform_steam">Steam</string>
+    <string name="gamespace_platform_epic">Epic Games</string>
+    <string name="gamespace_platform_emulators">Emulators</string>
+    <string name="gamespace_platform_other">Other platform</string>
+    <string name="gamespace_platform_selected">%1$s, %2$d games, selected</string>
+    <string name="gamespace_platform_selected_unknown">%1$s, selected</string>
+    <string name="gamespace_platform_unselected">%1$s, %2$d games</string>
+    <string name="gamespace_platform_unselected_unknown">%1$s</string>
+    <string name="gamespace_platform_empty_title">No games here yet</string>
+    <string name="gamespace_platform_empty">No games from this platform yet.</string>
     <string name="gamespace_filter_button">Filter games</string>
-    <string name="gamespace_filter_bottom">Filter by availability</string>
-    <string name="gamespace_filter_bottom_active">Filter by availability, %1$s selected</string>
     <string name="gamespace_filter_active">Filter games, %1$s selected</string>
+    <string name="gamespace_filter_favorites">Favorites only</string>
     <string name="gamespace_installed">Installed</string>
     <string name="gamespace_add_favorite">Add %1$s to favorites</string>
     <string name="gamespace_remove_favorite">Remove %1$s from favorites</string>
@@ -55,8 +58,6 @@
     <string name="gamespace_favorites_empty_message">Tap the heart on a game to keep it here.</string>
     <string name="gamespace_favorites_not_installed_title">No installed favorites</string>
     <string name="gamespace_favorites_not_installed_message">Your favorite games aren’t installed on this phone right now.</string>
-    <string name="gamespace_collections_title">Collections aren’t available yet</string>
-    <string name="gamespace_collections_message">ARVEX does not have a collections feature yet. Your library and favorites are unaffected.</string>
 
     <string name="gamespace_search_placeholder">Search games</string>
     <string name="gamespace_clear_search">Clear search</string>

@@ -11,9 +11,12 @@ import com.arvex.gaming.core.data.game.GameIconProvider
 import com.arvex.gaming.core.data.game.safePackageNameOrNull
 import com.arvex.gaming.core.data.game.userGameOverridesDataStore
 import com.arvex.gaming.core.data.game.gameFavoritesDataStore
+import com.arvex.gaming.core.data.platform.AndroidPlatformIntegration
+import com.arvex.gaming.core.data.platform.DefaultGamePlatformRegistry
 import com.arvex.gaming.core.domain.GameCandidateSource
 import com.arvex.gaming.core.domain.GameFavoritesRepository
 import com.arvex.gaming.core.domain.GameLibraryRepository
+import com.arvex.gaming.core.domain.GamePlatformRegistry
 import com.arvex.gaming.core.domain.InstalledGameDiscovery
 import com.arvex.gaming.core.domain.UserGameOverridesRepository
 import kotlinx.coroutines.CoroutineScope
@@ -73,4 +76,15 @@ class AppContainer(context: Context) {
 
     /** Bounded launcher-icon cache. Icons are read off the main thread, never stored in a game. */
     val gameIcons: GameIconProvider = AndroidGameIconProvider(appContext)
+
+    /**
+     * Observable platform registry for Game Space.
+     *
+     * Android is registered immediately: it is built in and always visible. Steam, Epic Games,
+     * emulators and any other external library register here only after successful Portal
+     * configuration, so unconfigured platforms never appear in the selector.
+     */
+    val gamePlatforms: GamePlatformRegistry = DefaultGamePlatformRegistry().apply {
+        register(AndroidPlatformIntegration(gameLibrary))
+    }
 }
