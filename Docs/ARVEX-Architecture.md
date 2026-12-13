@@ -322,6 +322,28 @@ data locally. Define schema and migration policy before shipping persisted user 
   stored package currently has a launch target.
 - **Not implemented:** UI controls, ViewModel wiring, Game Space, icons and launching.
 
+### 10.2 Game favorites (Task 1.8H)
+
+- **Storage:** a second, separate Preferences DataStore in `game_favorites.preferences_pb`, created
+  by the `Context.gameFavoritesDataStore` property delegate and read from an application context.
+  Favorites do not share a file with add/hide decisions, so corrupt favorites cannot damage them.
+- **Shape:** one validated `Set<String>` under `favorite_game_packages`. Invalid strings found on
+  read are ignored; the repository maps valid values to `Set<PackageName>`.
+- **Repository:** `core/domain/GameFavoritesRepository` exposes `favorites: Flow<Set<PackageName>>`,
+  `add`, `remove` and `toggle`. `DataStoreGameFavoritesRepository` implements it.
+- **Atomic writes:** each operation is one DataStore `edit` block. `toggle` reads and writes the
+  current set inside the same edit and returns the resulting state, so two concurrent toggles cannot
+  lose each other. Adding an existing favorite is idempotent.
+- **Membership:** favorites persist independently of discovery. A favorite whose package is
+  currently uninstalled or undiscovered stays stored but is only joined to visible cards by package
+  identity; the screen never fabricates a card for it.
+- **Errors:** read and write errors are thrown, not swallowed. The ViewModel reflects a read failure
+  distinctly from an empty favorite set.
+- **Corruption policy:** `ReplaceFileCorruptionHandler` returns empty preferences only for an
+  unreadable file; it never clears a readable store.
+- **Lifecycle and privacy:** favorites stay on the device and are not uploaded or logged as a set.
+  `AppContainer` owns one repository and one store instance. No permission is added.
+
 ## 11. Background work and foreground services
 
 ARVEX is foreground-first.

@@ -4,6 +4,7 @@ import com.arvex.gaming.core.domain.GameCandidate
 import com.arvex.gaming.core.domain.GameDiscoveryFailure
 import com.arvex.gaming.core.model.Game
 import com.arvex.gaming.core.model.GameAvailability
+import com.arvex.gaming.core.model.PackageName
 import com.arvex.gaming.navigation.ArvexWidthClass
 
 /** Which games the library shows, derived only from [GameAvailability]. */
@@ -22,6 +23,19 @@ enum class GameAvailabilityFilter {
 enum class GameSortOrder {
     NameAscending,
     NameDescending,
+}
+
+/**
+ * The three library views in the reference layout.
+ *
+ * Favorites is backed by the existing persisted favorite set. Collections has no data source in
+ * the application yet, so it is presented as an honest unavailable state rather than fabricating
+ * collections.
+ */
+enum class GameSpaceTab {
+    AllGames,
+    Favorites,
+    Collections,
 }
 
 /** The four library phases, mirroring `GameLibraryState` one-to-one. */
@@ -57,12 +71,24 @@ enum class GameSpaceMessageKind {
     ActionFailed,
 }
 
+/** The actual library source currently available to Game Space. */
+enum class GameSpaceSource {
+    Phone,
+}
+
+/** Whether favorite storage has loaded; failures never appear as an empty set. */
+sealed interface GameSpaceFavoritesUiState {
+    data object Loading : GameSpaceFavoritesUiState
+    data class Available(val packages: Set<PackageName>) : GameSpaceFavoritesUiState
+    data object Failed : GameSpaceFavoritesUiState
+}
+
 /**
  * Immutable Game Space state.
  *
- * [games] is the visible result of search, filter and sort; [discoveredCount] is the unfiltered
- * library size, which is what lets the screen tell "you have no games" apart from "nothing matches
- * your search". Those two must never share a message.
+ * [games] is the visible result of the selected tab, search, filter and sort; [discoveredCount] is
+ * the unfiltered library size, which is what lets the screen tell "you have no games" apart from
+ * "nothing matches your search". Those two must never share a message.
  */
 data class GameSpaceUiState(
     val phase: GameSpacePhase = GameSpacePhase.Loading,
@@ -71,7 +97,13 @@ data class GameSpaceUiState(
     val query: String = "",
     val sortOrder: GameSortOrder = GameSortOrder.NameAscending,
     val filter: GameAvailabilityFilter = GameAvailabilityFilter.All,
+    val selectedTab: GameSpaceTab = GameSpaceTab.AllGames,
+    /** Favorites present in the current unfiltered scan; distinguishes "none" from "not installed". */
+    val installedFavoriteCount: Int = 0,
     val message: GameSpaceMessage? = null,
+    val favoriteState: GameSpaceFavoritesUiState = GameSpaceFavoritesUiState.Loading,
+    val availableSources: List<GameSpaceSource> = listOf(GameSpaceSource.Phone),
+    val selectedSource: GameSpaceSource = GameSpaceSource.Phone,
 ) {
     val isLoaded: Boolean get() = phase is GameSpacePhase.Content
 
@@ -89,6 +121,8 @@ data class GameSpaceControls(
     val query: String = "",
     val sortOrder: GameSortOrder = GameSortOrder.NameAscending,
     val filter: GameAvailabilityFilter = GameAvailabilityFilter.All,
+    val source: GameSpaceSource = GameSpaceSource.Phone,
+    val tab: GameSpaceTab = GameSpaceTab.AllGames,
 )
 
 /**

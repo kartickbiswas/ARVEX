@@ -5,11 +5,14 @@ import com.arvex.gaming.core.data.game.AndroidGameCandidateSource
 import com.arvex.gaming.core.data.game.AndroidGameIconProvider
 import com.arvex.gaming.core.data.game.AndroidInstalledGameDiscovery
 import com.arvex.gaming.core.data.game.DataStoreUserGameOverridesRepository
+import com.arvex.gaming.core.data.game.DataStoreGameFavoritesRepository
 import com.arvex.gaming.core.data.game.DefaultGameLibraryRepository
 import com.arvex.gaming.core.data.game.GameIconProvider
 import com.arvex.gaming.core.data.game.safePackageNameOrNull
 import com.arvex.gaming.core.data.game.userGameOverridesDataStore
+import com.arvex.gaming.core.data.game.gameFavoritesDataStore
 import com.arvex.gaming.core.domain.GameCandidateSource
+import com.arvex.gaming.core.domain.GameFavoritesRepository
 import com.arvex.gaming.core.domain.GameLibraryRepository
 import com.arvex.gaming.core.domain.InstalledGameDiscovery
 import com.arvex.gaming.core.domain.UserGameOverridesRepository
@@ -21,7 +24,8 @@ import kotlinx.coroutines.SupervisorJob
  * Manual dependency container, created once by [ArvexApplication].
  *
  * It owns every long-lived data dependency: one launcher discovery, one DataStore-backed override
- * repository, one game library repository, one add-game candidate source and one icon cache. No
+ * repository, one independent favorites repository, one game library repository, one add-game
+ * candidate source and one icon cache. No
  * Activity, ViewModel or UI object is stored here.
  *
  * The container keeps the application context, so it outlives screens and configuration changes. It
@@ -41,9 +45,13 @@ class AppContainer(context: Context) {
     val installedGameDiscovery: InstalledGameDiscovery =
         AndroidInstalledGameDiscovery(appContext.packageManager)
 
-    /** Persisted add/hide decisions over the single application DataStore. */
+    /** Persisted add/hide decisions over the existing application DataStore. */
     val userGameOverrides: UserGameOverridesRepository =
         DataStoreUserGameOverridesRepository(appContext.userGameOverridesDataStore)
+
+    /** Favorites have an independent file and cannot affect add/hide decisions. */
+    val gameFavorites: GameFavoritesRepository =
+        DataStoreGameFavoritesRepository(appContext.gameFavoritesDataStore)
 
     /** Observable game library; only starts scanning when something collects [GameLibraryRepository.library]. */
     val gameLibrary: GameLibraryRepository = DefaultGameLibraryRepository(

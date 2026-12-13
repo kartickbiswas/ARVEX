@@ -20,7 +20,10 @@ import com.arvex.gaming.app.ArvexApplication
  * and resumes without a new scan during a short transition.
  */
 @Composable
-fun GameSpaceRoute(modifier: Modifier = Modifier) {
+fun GameSpaceRoute(
+    modifier: Modifier = Modifier,
+    onNavigateBack: () -> Unit = {},
+) {
     val context = LocalContext.current
     val container = remember(context) {
         (context.applicationContext as ArvexApplication).container
@@ -32,6 +35,7 @@ fun GameSpaceRoute(modifier: Modifier = Modifier) {
                 libraryRepository = container.gameLibrary,
                 overridesRepository = container.userGameOverrides,
                 candidateSource = container.gameCandidates,
+                favoritesRepository = container.gameFavorites,
             )
         },
     )
@@ -47,12 +51,15 @@ fun GameSpaceRoute(modifier: Modifier = Modifier) {
         onClearQuery = viewModel::onClearQuery,
         onSortOrderChange = viewModel::onSortOrderChange,
         onFilterChange = viewModel::onFilterChange,
+        onSourceSelect = viewModel::onSourceSelect,
         onRefresh = viewModel::refresh,
-        onHideGame = viewModel::hide,
         onOpenAddGames = viewModel::openAddGames,
         onAddGame = viewModel::add,
         onDismissAddGames = viewModel::dismissAddGames,
         onDismissMessage = viewModel::dismissMessage,
+        onToggleFavorite = viewModel::onToggleFavorite,
+        onNavigateBack = onNavigateBack,
+        onTabSelect = viewModel::onTabSelect,
         modifier = modifier,
     )
 }

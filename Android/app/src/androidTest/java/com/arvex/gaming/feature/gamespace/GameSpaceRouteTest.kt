@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
@@ -62,16 +62,25 @@ class GameSpaceRouteTest {
             }
         }
 
-        val expectedSummary = if (expected.isEmpty()) {
-            "No supported games found"
+        if (expected.isEmpty()) {
+            composeRule.waitUntil(timeoutMillis = 30_000) {
+                composeRule.onAllNodesWithText("No supported games found")
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
         } else {
-            "${expected.size} ${if (expected.size == 1) "game" else "games"}"
-        }
+            // The screen sorts by name, so the first visible card is the alphabetically first game.
+            // A lazy grid only composes what is on screen, which is why the check is bounded to the
+            // first tile instead of every game in the library.
+            val first = expected.minByOrNull { it.displayName.lowercase() }!!
 
-        composeRule.waitUntil(timeoutMillis = 30_000) {
-            composeRule.onAllNodesWithText(expectedSummary).fetchSemanticsNodes().isNotEmpty() ||
-                composeRule.onAllNodesWithText("Games could not be discovered")
-                    .fetchSemanticsNodes().isNotEmpty()
+            composeRule.waitUntil(timeoutMillis = 30_000) {
+                composeRule.onAllNodesWithTag(gameSpaceCardTestTag(first.packageName))
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+
+            composeRule.onNodeWithText("Game Space").assertIsDisplayed()
         }
 
         // A failed scan is a failure, never an empty library.
@@ -81,15 +90,5 @@ class GameSpaceRouteTest {
                 .fetchSemanticsNodes()
                 .isEmpty(),
         )
-
-        composeRule.onNodeWithText(expectedSummary).assertIsDisplayed()
-
-        expected.forEach { game ->
-            composeRule.waitUntil(timeoutMillis = 15_000) {
-                composeRule.onAllNodesWithContentDescription("Manage ${game.displayName}")
-                    .fetchSemanticsNodes()
-                    .isNotEmpty()
-            }
-        }
     }
 }

@@ -29,17 +29,34 @@
     <string name="home_featured_title">Your library, in one place</string>
     <string name="home_featured_message">Your most recent ARVEX launch will be featured here.</string>
 
-    <!-- Game Space. Counts are grammatical: one game, three games. -->
+    <!-- Game Space. Top bar, library tabs and the installed-game library. -->
     <string name="gamespace_title">Game Space</string>
-    <plurals name="gamespace_game_count">
-        <item quantity="one">%1$d game</item>
-        <item quantity="other">%1$d games</item>
-    </plurals>
-    <string name="gamespace_count_supporting">Seen by ARVEX through the launcher</string>
+    <string name="gamespace_back">Back</string>
     <string name="gamespace_add_games">Add games</string>
-    <string name="gamespace_refresh">Refresh</string>
-    <string name="gamespace_manage_hint">Tap a game to manage it.</string>
-    <string name="gamespace_manage_game">Manage %1$s</string>
+    <string name="gamespace_search_action">Search games</string>
+    <string name="gamespace_more_options">More options</string>
+    <string name="gamespace_source_phone">Phone</string>
+    <string name="gamespace_source_item">Source: %1$s</string>
+    <string name="gamespace_refresh">Refresh library</string>
+    <string name="gamespace_tab_all">All Games</string>
+    <string name="gamespace_tab_favorites">Favorites</string>
+    <string name="gamespace_tab_collections">Collections</string>
+    <string name="gamespace_filter_button">Filter games</string>
+    <string name="gamespace_filter_bottom">Filter by availability</string>
+    <string name="gamespace_filter_bottom_active">Filter by availability, %1$s selected</string>
+    <string name="gamespace_filter_active">Filter games, %1$s selected</string>
+    <string name="gamespace_installed">Installed</string>
+    <string name="gamespace_add_favorite">Add %1$s to favorites</string>
+    <string name="gamespace_remove_favorite">Remove %1$s from favorites</string>
+    <string name="gamespace_favorites_failed">Favorites could not be loaded. Your saved choices have not been changed.</string>
+    <string name="gamespace_favorites_failed_title">Favorites could not be loaded</string>
+    <string name="gamespace_favorites_loading">Loading favorites.</string>
+    <string name="gamespace_favorites_empty_title">No favorite games yet</string>
+    <string name="gamespace_favorites_empty_message">Tap the heart on a game to keep it here.</string>
+    <string name="gamespace_favorites_not_installed_title">No installed favorites</string>
+    <string name="gamespace_favorites_not_installed_message">Your favorite games aren’t installed on this phone right now.</string>
+    <string name="gamespace_collections_title">Collections aren’t available yet</string>
+    <string name="gamespace_collections_message">ARVEX does not have a collections feature yet. Your library and favorites are unaffected.</string>
 
     <string name="gamespace_search_placeholder">Search games</string>
     <string name="gamespace_clear_search">Clear search</string>
@@ -48,9 +65,9 @@
     <string name="gamespace_filter_available">Available</string>
     <string name="gamespace_filter_unavailable">Unavailable</string>
 
-    <string name="gamespace_sort_description">Sort by name</string>
-    <string name="gamespace_sort_az">A–Z</string>
-    <string name="gamespace_sort_za">Z–A</string>
+    <string name="gamespace_sort_summary">Sort by: %1$s</string>
+    <string name="gamespace_sort_name_az">Name (A–Z)</string>
+    <string name="gamespace_sort_name_za">Name (Z–A)</string>
 
     <string name="gamespace_loading">Looking for installed games…</string>
 
@@ -60,7 +77,9 @@
 
     <string name="gamespace_no_matches_title">No games match</string>
     <string name="gamespace_no_matches_message">Nothing in your library matches the current search and filter.</string>
+    <string name="gamespace_no_matches_filter_message">Nothing in your library matches the current filter.</string>
     <string name="gamespace_no_matches_action">Clear search</string>
+    <string name="gamespace_no_matches_clear_filter">Clear filter</string>
 
     <string name="gamespace_discovery_failed_title">Games could not be discovered</string>
     <string name="gamespace_discovery_failed_message">Android did not return the installed apps this time. Your library is unchanged, not empty.</string>
@@ -71,10 +90,6 @@
     <string name="gamespace_overrides_failed_message">The games you added or hid could not be read, so the library cannot be shown accurately.</string>
     <string name="gamespace_overrides_failed_action">Retry</string>
 
-    <string name="gamespace_actions_message">ARVEX does not launch games yet. Hiding a game removes it from this library; it stays installed on this device.</string>
-    <string name="gamespace_hide_title">Hide %1$s?</string>
-    <string name="gamespace_actions_hide">Hide from library</string>
-    <string name="gamespace_cancel">Cancel</string>
     <string name="gamespace_close">Close</string>
 
     <string name="gamespace_add_dialog_title">Add a game</string>

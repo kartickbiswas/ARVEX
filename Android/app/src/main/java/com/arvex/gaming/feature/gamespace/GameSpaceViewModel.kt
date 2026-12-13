@@ -9,6 +9,7 @@ import com.arvex.gaming.core.domain.GameCandidate
 import com.arvex.gaming.core.domain.GameCandidateResult
 import com.arvex.gaming.core.domain.GameCandidateSource
 import com.arvex.gaming.core.domain.GameDiscoveryFailure
+import com.arvex.gaming.core.domain.GameFavoritesRepository
 import com.arvex.gaming.core.domain.GameLibraryRepository
 import com.arvex.gaming.core.domain.GameLibraryState
 import com.arvex.gaming.core.domain.UserGameOverridesRepository
@@ -22,6 +23,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -42,15 +45,23 @@ import kotlinx.coroutines.launch
  * @param libraryRepository the existing application-owned library.
  * @param overridesRepository the existing persisted add/hide store.
  * @param candidateSource lists installed apps that can still be added.
+ * @param favoritesRepository persists favorites independently of library membership.
  */
 class GameSpaceViewModel(
     private val libraryRepository: GameLibraryRepository,
     private val overridesRepository: UserGameOverridesRepository,
     private val candidateSource: GameCandidateSource,
+    private val favoritesRepository: GameFavoritesRepository,
 ) : ViewModel() {
 
     private val controls = MutableStateFlow(GameSpaceControls())
     private val message = MutableStateFlow<GameSpaceMessage?>(null)
+    private val favoriteState: Flow<GameSpaceFavoritesUiState> = favoritesRepository.favorites
+        .map<Set<PackageName>, GameSpaceFavoritesUiState> { GameSpaceFavoritesUiState.Available(it) }
+        .catch { error ->
+            if (error is CancellationException) throw error
+            emit(GameSpaceFavoritesUiState.Failed)
+        }
 
     /**
      * Packages of the last successful library scan.
@@ -68,8 +79,29 @@ class GameSpaceViewModel(
 
     /** The single source of truth for the screen. */
     val uiState: StateFlow<GameSpaceUiState> =
-        combine(libraryStates, controls, message) { library, controls, message ->
-            library.toUiState(controls, message)
+        combine(libraryStates, controls, message, favoriteState) { library, controls, message, favorites ->
+            val base = library.toUiState(controls, message)
+            val favoritePackages = (favorites as? GameSpaceFavoritesUiState.Available)
+                ?.packages
+                .orEmpty()
+            // Counted from the unfiltered scan so the Favorites tab can tell "you have no
+            // favorites" apart from "your favorites are not installed right now".
+            val installedFavorites = (library as? GameLibraryState.Content)
+                ?.games
+                ?.count { game -> game.packageName in favoritePackages }
+                ?: 0
+            base.copy(
+                favoriteState = favorites,
+                selectedTab = controls.tab,
+                installedFavoriteCount = installedFavorites,
+                games = when (controls.tab) {
+                    GameSpaceTab.AllGames -> base.games
+                    GameSpaceTab.Favorites ->
+                        base.games.filter { game -> game.packageName in favoritePackages }
+
+                    GameSpaceTab.Collections -> emptyList()
+                },
+            )
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
@@ -97,6 +129,29 @@ class GameSpaceViewModel(
 
     fun onFilterChange(filter: GameAvailabilityFilter) {
         controls.update { it.copy(filter = filter) }
+    }
+
+    /** Selects one of the three reference library views. */
+    fun onTabSelect(tab: GameSpaceTab) {
+        controls.update { it.copy(tab = tab) }
+    }
+
+    /** Selects the only library source the current discovery pipeline actually provides. */
+    fun onSourceSelect(source: GameSpaceSource) {
+        controls.update { it.copy(source = source) }
+    }
+
+    /** Toggles one game's favorite by its stable package identity. */
+    fun onToggleFavorite(game: Game) {
+        viewModelScope.launch {
+            try {
+                favoritesRepository.toggle(game.packageName)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                message.value = GameSpaceMessage(GameSpaceMessageKind.ActionFailed)
+            }
+        }
     }
 
     fun dismissMessage() {
@@ -192,6 +247,7 @@ class GameSpaceViewModel(
             query = controls.query,
             sortOrder = controls.sortOrder,
             filter = controls.filter,
+            selectedSource = controls.source,
             message = message,
         )
         return when (this) {
@@ -220,12 +276,14 @@ class GameSpaceViewModel(
             libraryRepository: GameLibraryRepository,
             overridesRepository: UserGameOverridesRepository,
             candidateSource: GameCandidateSource,
+            favoritesRepository: GameFavoritesRepository,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 GameSpaceViewModel(
                     libraryRepository = libraryRepository,
                     overridesRepository = overridesRepository,
                     candidateSource = candidateSource,
+                    favoritesRepository = favoritesRepository,
                 )
             }
         }

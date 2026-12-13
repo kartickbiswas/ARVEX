@@ -8,9 +8,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -31,14 +37,13 @@ import com.arvex.gaming.core.model.UserOverrideState
 import com.arvex.gaming.navigation.ArvexWidthClass
 import com.arvex.gaming.ui.theme.ARVEXTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 /**
- * The Game Space screen renders each library phase honestly, keeps the artwork-only tile contract,
- * and reports every user action through a callback. Discovery and sorting are verified in the unit
+ * The Game Space screen renders each library phase honestly, keeps the reference composition, and
+ * reports every user action through a callback. Discovery and sorting are verified in the unit
  * suite; these tests cover what only a real Android composition can prove.
  */
 class GameSpaceScreenTest {
@@ -58,19 +63,285 @@ class GameSpaceScreenTest {
     }
 
     @Test
-    fun content_shows_the_count_and_one_tile_per_game() {
-        render(loaded(amongUs, wuthering))
+    fun the_app_bar_matches_the_compact_reference_header() {
+        render(loaded(amongUs))
 
-        composeRule.onNodeWithText("2 games").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Manage Among Us").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Manage Wuthering Waves").assertIsDisplayed()
+        composeRule.onNodeWithText("Game Space").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Back").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Add games").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Search games").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("More options").assertIsDisplayed()
+
+        // The large title block, subtitle and visible refresh action are gone.
+        composeRule.onNodeWithText("Your library").assertDoesNotExist()
+        composeRule.onNodeWithText("Refresh library").assertDoesNotExist()
     }
 
     @Test
-    fun a_single_game_uses_the_singular_count() {
+    fun the_three_library_tabs_are_present_and_all_games_is_selected() {
         render(loaded(amongUs))
 
-        composeRule.onNodeWithText("1 game").assertIsDisplayed()
+        composeRule.onNodeWithText("All Games").assertIsDisplayed()
+        composeRule.onNodeWithText("Favorites").assertIsDisplayed()
+        composeRule.onNodeWithText("Collections").assertIsDisplayed()
+        composeRule.onNodeWithTag(gameSpaceTabTestTag(GameSpaceTab.AllGames)).assertIsSelected()
+        composeRule.onNodeWithTag(gameSpaceTabTestTag(GameSpaceTab.Favorites)).assertIsNotSelected()
+    }
+
+    @Test
+    fun selecting_favorites_reports_the_tab() {
+        var selected: GameSpaceTab? = null
+        render(loaded(amongUs), onTabSelect = { selected = it })
+
+        composeRule.onNodeWithTag(gameSpaceTabTestTag(GameSpaceTab.Favorites)).performClick()
+
+        assertEquals(GameSpaceTab.Favorites, selected)
+    }
+
+    @Test
+    fun favorites_tab_renders_the_supplied_favorite_games() {
+        render(
+            loaded(amongUs).copy(
+                selectedTab = GameSpaceTab.Favorites,
+                games = listOf(amongUs),
+                installedFavoriteCount = 1,
+                favoriteState = GameSpaceFavoritesUiState.Available(setOf(amongUs.packageName)),
+            ),
+        )
+
+        composeRule.onNodeWithTag(gameSpaceCardTestTag(amongUs.packageName)).assertIsDisplayed()
+        composeRule.onNodeWithTag(gameSpaceCardTestTag(wuthering.packageName)).assertDoesNotExist()
+    }
+
+    @Test
+    fun an_empty_favorites_tab_explains_how_to_add_one() {
+        render(
+            GameSpaceUiState(
+                phase = GameSpacePhase.Content,
+                games = emptyList(),
+                discoveredCount = 2,
+                selectedTab = GameSpaceTab.Favorites,
+                favoriteState = GameSpaceFavoritesUiState.Available(emptySet()),
+            ),
+        )
+
+        composeRule.onNodeWithText("No favorite games yet").assertIsDisplayed()
+        composeRule.onNodeWithText("Tap the heart on a game to keep it here.").assertIsDisplayed()
+        composeRule.onNodeWithText("No games match").assertDoesNotExist()
+    }
+
+    @Test
+    fun uninstalled_favorites_have_their_own_explanation() {
+        render(
+            GameSpaceUiState(
+                phase = GameSpacePhase.Content,
+                games = emptyList(),
+                discoveredCount = 2,
+                selectedTab = GameSpaceTab.Favorites,
+                favoriteState = GameSpaceFavoritesUiState.Available(
+                    setOf(PackageName("com.removed.game")),
+                ),
+            ),
+        )
+
+        composeRule.onNodeWithText("No installed favorites").assertIsDisplayed()
+        composeRule
+            .onNodeWithText("Your favorite games aren\u2019t installed on this phone right now.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("No favorite games yet").assertDoesNotExist()
+        composeRule.onNodeWithText("No games match").assertDoesNotExist()
+    }
+
+    @Test
+    fun favorites_loading_is_not_an_empty_favorites_tab() {
+        render(
+            loaded(amongUs).copy(
+                selectedTab = GameSpaceTab.Favorites,
+                games = emptyList(),
+                favoriteState = GameSpaceFavoritesUiState.Loading,
+            ),
+        )
+
+        composeRule.onNodeWithText("Loading favorites.").assertIsDisplayed()
+        composeRule.onNodeWithText("No favorite games yet").assertDoesNotExist()
+    }
+
+    @Test
+    fun favorites_failure_has_its_own_state() {
+        render(
+            loaded(amongUs).copy(
+                selectedTab = GameSpaceTab.Favorites,
+                games = emptyList(),
+                favoriteState = GameSpaceFavoritesUiState.Failed,
+            ),
+        )
+
+        composeRule.onNodeWithText("Favorites could not be loaded").assertIsDisplayed()
+        composeRule.onNodeWithText("No favorite games yet").assertDoesNotExist()
+    }
+
+    @Test
+    fun collections_is_an_honest_unavailable_state() {
+        render(
+            loaded(amongUs).copy(
+                selectedTab = GameSpaceTab.Collections,
+                games = emptyList(),
+            ),
+        )
+
+        composeRule.onNodeWithText("Collections aren\u2019t available yet").assertIsDisplayed()
+        composeRule
+            .onNodeWithText(
+                "ARVEX does not have a collections feature yet. " +
+                    "Your library and favorites are unaffected.",
+            )
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag(gameSpaceCardTestTag(amongUs.packageName)).assertDoesNotExist()
+    }
+
+    @Test
+    fun content_shows_one_card_per_game_without_a_header_count() {
+        render(loaded(amongUs, wuthering))
+
+        composeRule.onNodeWithTag(gameSpaceCardTestTag(amongUs.packageName)).assertIsDisplayed()
+        composeRule.onNodeWithTag(gameSpaceCardTestTag(wuthering.packageName)).assertIsDisplayed()
+        // The reference tabs replace the old count heading.
+        composeRule.onNodeWithText("All Games (2)").assertDoesNotExist()
+        composeRule.onNodeWithText("2 games").assertDoesNotExist()
+    }
+
+    @Test
+    fun library_cards_show_names_installed_badge_and_independent_favorite_button() {
+        render(loaded(amongUs).copy(favoriteState = GameSpaceFavoritesUiState.Available(emptySet())))
+
+        composeRule.onNodeWithText("Among Us").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Installed").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Add Among Us to favorites").assertIsDisplayed()
+    }
+
+    @Test
+    fun the_installed_badge_is_absent_when_a_game_is_not_installed() {
+        composeRule.setContent {
+            ARVEXTheme {
+                GameSpaceGameCard(
+                    game = amongUs,
+                    isInstalled = false,
+                    isFavorite = false,
+                    onToggleFavorite = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Among Us").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Installed").assertDoesNotExist()
+    }
+
+    @Test
+    fun favorite_button_toggles_without_any_card_action() {
+        var favorite: Game? = null
+        render(
+            loaded(amongUs).copy(favoriteState = GameSpaceFavoritesUiState.Available(emptySet())),
+            onToggleFavorite = { favorite = it },
+        )
+
+        composeRule.onNodeWithContentDescription("Add Among Us to favorites").performClick()
+
+        assertEquals(amongUs, favorite)
+    }
+
+    @Test
+    fun favorite_button_reports_its_active_state() {
+        render(
+            loaded(amongUs).copy(
+                favoriteState = GameSpaceFavoritesUiState.Available(setOf(amongUs.packageName)),
+            ),
+        )
+
+        composeRule.onNodeWithContentDescription("Remove Among Us from favorites").assertIsDisplayed()
+    }
+
+    @Test
+    fun the_overflow_offers_only_the_connected_phone_source() {
+        render(loaded(amongUs))
+
+        composeRule.onNodeWithContentDescription("More options").performClick()
+
+        composeRule.onNodeWithText("Source: Phone").assertIsDisplayed()
+        composeRule.onNodeWithText("Steam").assertDoesNotExist()
+        composeRule.onNodeWithText("Epic Games").assertDoesNotExist()
+        composeRule.onNodeWithText("Emulators").assertDoesNotExist()
+    }
+
+    @Test
+    fun the_overflow_source_reports_selection() {
+        var source: GameSpaceSource? = null
+        render(loaded(amongUs), onSourceSelect = { source = it })
+
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNodeWithText("Source: Phone").performClick()
+
+        assertEquals(GameSpaceSource.Phone, source)
+    }
+
+    @Test
+    fun the_overflow_refresh_stays_available_without_a_header_button() {
+        var refreshes = 0
+        render(loaded(amongUs), onRefresh = { refreshes++ })
+
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNodeWithText("Refresh library").performClick()
+
+        assertEquals(1, refreshes)
+    }
+
+    @Test
+    fun the_filter_control_sits_inside_the_search_field() {
+        render(loaded(amongUs))
+
+        val search = composeRule.onNodeWithTag(GameSpaceSearchTestTag)
+            .fetchSemanticsNode().boundsInRoot
+        val filter = composeRule.onNodeWithContentDescription("Filter games")
+            .fetchSemanticsNode().boundsInRoot
+
+        assertTrue(
+            "filter $filter is not inside the search field $search",
+            filter.left >= search.left &&
+                filter.right <= search.right &&
+                filter.top >= search.top &&
+                filter.bottom <= search.bottom,
+        )
+    }
+
+    @Test
+    fun filter_button_opens_a_modal_with_existing_filters() {
+        render(loaded(amongUs))
+
+        composeRule.onNodeWithContentDescription("Filter games").performClick()
+        composeRule.onNodeWithText("Filter games").assertIsDisplayed()
+        composeRule.onNodeWithText("All").assertIsDisplayed()
+        composeRule.onNodeWithText("Available").assertIsDisplayed()
+        composeRule.onNodeWithText("Unavailable").assertIsDisplayed()
+    }
+
+    @Test
+    fun tapping_a_filter_in_modal_reports_it() {
+        var filter: GameAvailabilityFilter? = null
+        render(loaded(amongUs), onFilterChange = { filter = it })
+
+        composeRule.onNodeWithContentDescription("Filter games").performClick()
+        composeRule.onNodeWithText("Unavailable").performClick()
+
+        assertEquals(GameAvailabilityFilter.Unavailable, filter)
+    }
+
+    @Test
+    fun the_bottom_filter_is_independent_and_opens_the_same_sheet() {
+        render(loaded(amongUs))
+
+        composeRule.onNodeWithTag(GameSpaceBottomFilterTestTag).performClick()
+
+        composeRule.onNodeWithText("Filter games").assertIsDisplayed()
+        composeRule.onNodeWithText("All").assertIsDisplayed()
     }
 
     @Test
@@ -122,6 +393,25 @@ class GameSpaceScreenTest {
     }
 
     @Test
+    fun a_filter_with_no_match_offers_to_clear_the_filter() {
+        var clears = 0
+        render(
+            loaded(amongUs).copy(
+                games = emptyList(),
+                filter = GameAvailabilityFilter.Unavailable,
+            ),
+            onFilterChange = { if (it == GameAvailabilityFilter.All) clears++ },
+        )
+
+        composeRule
+            .onNodeWithText("Nothing in your library matches the current filter.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Clear filter").performClick()
+
+        assertEquals(1, clears)
+    }
+
+    @Test
     fun typing_in_search_reports_each_change_without_a_rescan() {
         var typed: String? = null
         var refreshes = 0
@@ -144,55 +434,91 @@ class GameSpaceScreenTest {
     }
 
     @Test
-    fun a_filter_chip_reports_its_filter() {
-        var chosen: GameAvailabilityFilter? = null
-        render(loaded(amongUs), onFilterChange = { chosen = it })
+    fun an_active_filter_is_announced_on_the_inline_button() {
+        render(loaded(amongUs).copy(filter = GameAvailabilityFilter.Unavailable))
 
-        composeRule.onNodeWithText("Unavailable").performClick()
-
-        assertEquals(GameAvailabilityFilter.Unavailable, chosen)
+        composeRule
+            .onNodeWithContentDescription("Filter games, Unavailable selected")
+            .assertIsDisplayed()
     }
 
     @Test
-    fun the_sort_control_toggles_to_descending() {
+    fun an_active_filter_is_announced_on_the_bottom_button() {
+        render(loaded(amongUs).copy(filter = GameAvailabilityFilter.Unavailable))
+
+        composeRule
+            .onNodeWithContentDescription("Filter by availability, Unavailable selected")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun the_active_filter_option_is_marked_as_selected() {
+        render(loaded(amongUs).copy(filter = GameAvailabilityFilter.Unavailable))
+
+        composeRule.onNodeWithContentDescription("Filter games, Unavailable selected").performClick()
+
+        composeRule.onNodeWithText("Unavailable").assertIsSelected()
+        composeRule.onNodeWithText("All").assertIsNotSelected()
+    }
+
+    @Test
+    fun the_sort_control_shows_the_current_mode_and_opens_the_options() {
+        render(loaded(amongUs))
+
+        composeRule.onNodeWithText("Sort by: Name (A\u2013Z)").assertIsDisplayed()
+        composeRule.onNodeWithTag(GameSpaceSortControlTestTag).performClick()
+
+        composeRule.onNodeWithText("Name (A\u2013Z)").assertIsDisplayed()
+        composeRule.onNodeWithText("Name (Z\u2013A)").assertIsDisplayed()
+    }
+
+    @Test
+    fun choosing_a_sort_order_reports_it() {
         var order: GameSortOrder? = null
         render(loaded(amongUs), onSortOrderChange = { order = it })
 
-        composeRule.onNodeWithText("A\u2013Z").performClick()
+        composeRule.onNodeWithTag(GameSpaceSortControlTestTag).performClick()
+        composeRule.onNodeWithText("Name (Z\u2013A)").performClick()
 
         assertEquals(GameSortOrder.NameDescending, order)
     }
 
     @Test
-    fun tapping_a_tile_asks_before_hiding_and_then_reports_it() {
-        var hidden: Game? = null
-        render(loaded(amongUs), onHideGame = { hidden = it })
+    fun the_app_bar_search_action_focuses_the_search_field() {
+        render(loaded(amongUs))
 
-        composeRule.onNodeWithContentDescription("Manage Among Us").performClick()
-        composeRule.onNodeWithText("Hide Among Us?").assertIsDisplayed()
-        composeRule.onNodeWithText("Hide from library").performClick()
+        composeRule.onNodeWithContentDescription("Search games").performClick()
 
-        assertEquals(amongUs, hidden)
+        composeRule.onNode(hasSetTextAction()).assertIsFocused()
     }
 
-    @Test
-    fun cancelling_the_hide_dialog_reports_nothing() {
-        var hidden: Game? = null
-        render(loaded(amongUs), onHideGame = { hidden = it })
-
-        composeRule.onNodeWithContentDescription("Manage Among Us").performClick()
-        composeRule.onNodeWithText("Cancel").performClick()
-
-        assertNull(hidden)
-    }
     @Test
     fun add_games_opens_the_picker() {
         var opened = 0
         render(loaded(amongUs), onOpenAddGames = { opened++ })
 
-        composeRule.onNodeWithText("Add games").performClick()
+        composeRule.onNodeWithContentDescription("Add games").performClick()
 
         assertEquals(1, opened)
+    }
+
+    @Test
+    fun the_add_action_is_compact_but_keeps_a_48_dp_target() {
+        render(loaded(amongUs))
+
+        composeRule.onNodeWithTag(GameSpaceAddButtonTestTag)
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun the_back_action_reports_navigation() {
+        var backs = 0
+        render(loaded(amongUs), onNavigateBack = { backs++ })
+
+        composeRule.onNodeWithContentDescription("Back").performClick()
+
+        assertEquals(1, backs)
     }
 
     @Test
@@ -255,40 +581,40 @@ class GameSpaceScreenTest {
     }
 
     @Test
-    fun full_span_rows_fit_inside_the_grid_without_padding() {
-        // Regression: with the grid's own edge padding removed, the full-span controls row was
-        // positioned with a negative offset and its overflow was clipped, painting a stray fragment
-        // of stray content at the right edge. Full-span rows must measure within the grid's width.
-        render(loaded(amongUs, wuthering), fontScale = 1f)
+    fun the_search_field_stays_inside_the_screen() {
+        render(loaded(amongUs))
 
-        val grid = composeRule.onNodeWithTag(GameSpaceGridTestTag).fetchSemanticsNode().boundsInRoot
-        val search = composeRule.onNodeWithTag(GameSpaceSearchTestTag).fetchSemanticsNode()
-            .boundsInRoot
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val search = composeRule.onNodeWithTag(GameSpaceSearchTestTag)
+            .fetchSemanticsNode().boundsInRoot
 
         assertTrue(
-            "search field $search overflows grid $grid",
-            search.left >= grid.left && search.right <= grid.right,
+            "search field $search overflows root $root",
+            search.left >= root.left && search.right <= root.right,
         )
     }
 
     @Test
-    fun a_large_font_scale_never_leaves_a_half_clipped_chip() {
-        // Regression: the filter row used to scroll horizontally, so a wider font or language
-        // pinned a cut-off "lavailabl" fragment to the edge with nothing to say it scrolled, and
-        // the sort control once took the width the filters needed. Each chip must now be wholly
-        // inside the screen at the largest font scale Android offers.
+    fun a_large_font_scale_keeps_the_filter_sheet_choices_inside_the_screen() {
         render(loaded(amongUs), fontScale = 2f)
 
-        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        composeRule.onNodeWithContentDescription("Filter games").performClick()
 
-        composeRule.onAllNodesWithText("Available").fetchSemanticsNodes().forEach { node ->
-            val bounds = node.boundsInRoot
-            assertTrue(
-                "Available is clipped: $bounds inside $root",
-                bounds.left >= root.left && bounds.right <= root.right,
-            )
-        }
+        // A modal sheet lives in its own window, so onRoot() is ambiguous. Comparing against the
+        // widest attached root still proves the choice fits inside the screen's width.
+        val root = composeRule.onAllNodes(isRoot())
+            .fetchSemanticsNodes()
+            .maxByOrNull { it.boundsInRoot.width }!!
+            .boundsInRoot
+        val unavailable = composeRule.onNodeWithText("Unavailable")
+            .fetchSemanticsNode().boundsInRoot
+
+        assertTrue(
+            "Unavailable is clipped: $unavailable inside $root",
+            unavailable.left >= root.left && unavailable.right <= root.right,
+        )
     }
+
     @Test
     fun no_tile_overflows_the_screen_edges() {
         // Regression: the grid once received padding the scaffold had already applied, so a cell
@@ -296,7 +622,7 @@ class GameSpaceScreenTest {
         render(loaded(amongUs, wuthering, game("Third", "com.example.third")))
 
         val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
-        val tile = composeRule.onNodeWithContentDescription("Manage Among Us")
+        val tile = composeRule.onNodeWithTag(gameSpaceCardTestTag(amongUs.packageName))
             .fetchSemanticsNode().boundsInRoot
 
         assertTrue("tile left ${tile.left} outside root ${root.left}", tile.left >= root.left)
@@ -305,7 +631,27 @@ class GameSpaceScreenTest {
     }
 
     @Test
-    fun the_grid_renders_at_compact_medium_and_expanded_widths() {        val width = mutableStateOf(360)
+    fun cards_in_one_grid_have_equal_heights() {
+        // A short name, a medium name and a long name must all produce the same card height; the
+        // title area reserves its lines instead of letting the text size the card.
+        val longNamed = game(
+            "A Very Long Game Title That Keeps Wrapping Beyond Two Lines",
+            "com.example.longname",
+        )
+        render(loaded(amongUs, wuthering, longNamed))
+
+        val heights = listOf(amongUs, wuthering, longNamed).map { game ->
+            composeRule.onNodeWithTag(gameSpaceCardTestTag(game.packageName))
+                .fetchSemanticsNode().boundsInRoot.height
+        }
+
+        assertEquals(heights.first(), heights[1], 0.5f)
+        assertEquals(heights.first(), heights[2], 0.5f)
+    }
+
+    @Test
+    fun the_grid_renders_at_compact_medium_and_expanded_widths() {
+        val width = mutableStateOf(360)
         val widthClass = mutableStateOf(ArvexWidthClass.Compact)
         composeRule.setContent {
             val density = LocalDensity.current
@@ -318,10 +664,11 @@ class GameSpaceScreenTest {
                             onClearQuery = {},
                             onSortOrderChange = {},
                             onFilterChange = {},
+                            onSourceSelect = {},
                             onRefresh = {},
-                            onHideGame = {},
                             onOpenAddGames = {},
                             onDismissMessage = {},
+                            onToggleFavorite = {},
                             widthClass = widthClass.value,
                         )
                     }
@@ -329,28 +676,29 @@ class GameSpaceScreenTest {
             }
         }
 
-        composeRule.onNodeWithContentDescription("Manage Among Us").assertIsDisplayed()
+        composeRule.onNodeWithTag(gameSpaceCardTestTag(amongUs.packageName)).assertIsDisplayed()
 
         composeRule.runOnIdle {
             width.value = 700
             widthClass.value = ArvexWidthClass.Medium
         }
-        composeRule.onNodeWithContentDescription("Manage Among Us").assertIsDisplayed()
+        composeRule.onNodeWithTag(gameSpaceCardTestTag(amongUs.packageName)).assertIsDisplayed()
 
         composeRule.runOnIdle {
             width.value = 1200
             widthClass.value = ArvexWidthClass.Expanded
         }
-        composeRule.onNodeWithContentDescription("Manage Among Us").assertIsDisplayed()
+        composeRule.onNodeWithTag(gameSpaceCardTestTag(amongUs.packageName)).assertIsDisplayed()
     }
 
     @Test
-    fun a_large_font_scale_keeps_the_header_and_count_readable() {
+    fun a_large_font_scale_keeps_the_header_and_tabs_readable() {
         render(loaded(amongUs), fontScale = 2f)
 
         composeRule.onNodeWithText("Game Space").assertIsDisplayed()
-        composeRule.onNodeWithText("1 game").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Manage Among Us").assertIsDisplayed()
+        composeRule.onNodeWithText("All Games").assertIsDisplayed()
+        composeRule.onNodeWithText("Collections").assertIsDisplayed()
+        composeRule.onNodeWithTag(gameSpaceCardTestTag(amongUs.packageName)).assertIsDisplayed()
     }
 
     @Test
@@ -366,9 +714,7 @@ class GameSpaceScreenTest {
         )
 
         composeRule
-            .onNodeWithContentDescription(
-                "Manage A Very Long Game Title That Would Overflow Any Narrow Tile Layout",
-            )
+            .onNodeWithTag(gameSpaceCardTestTag(longNamed.packageName))
             .assertIsDisplayed()
     }
 
@@ -377,7 +723,18 @@ class GameSpaceScreenTest {
         val provider = FakeIconProvider(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888))
         render(loaded(amongUs), iconProvider = provider)
 
-        composeRule.onNodeWithContentDescription("Manage Among Us").assertIsDisplayed()
+        composeRule.onNodeWithTag(gameSpaceCardTestTag(amongUs.packageName)).assertIsDisplayed()
+        // The provider supplied artwork, so the real icon is drawn instead of the fallback glyph.
+        composeRule.onNodeWithTag(GameSpaceArtworkTestTag, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun a_missing_icon_renders_the_approved_fallback_instead_of_an_empty_cover() {
+        render(loaded(amongUs))
+
+        composeRule.onNodeWithTag(GameSpaceArtworkTestTag, useUnmergedTree = true)
+            .assertDoesNotExist()
+        composeRule.onNodeWithTag(gameSpaceCardTestTag(amongUs.packageName)).assertIsDisplayed()
     }
 
     // --- helpers ---------------------------------------------------------------------------
@@ -392,11 +749,14 @@ class GameSpaceScreenTest {
         onClearQuery: () -> Unit = {},
         onSortOrderChange: (GameSortOrder) -> Unit = {},
         onFilterChange: (GameAvailabilityFilter) -> Unit = {},
+        onSourceSelect: (GameSpaceSource) -> Unit = {},
         onRefresh: () -> Unit = {},
-        onHideGame: (Game) -> Unit = {},
         onOpenAddGames: () -> Unit = {},
         onDismissMessage: () -> Unit = {},
+        onNavigateBack: () -> Unit = {},
+        onTabSelect: (GameSpaceTab) -> Unit = {},
         onAddGame: (GameCandidate) -> Unit = {},
+        onToggleFavorite: (Game) -> Unit = {},
     ) {
         composeRule.setContent {
             val density = LocalDensity.current
@@ -413,11 +773,14 @@ class GameSpaceScreenTest {
                             onClearQuery = onClearQuery,
                             onSortOrderChange = onSortOrderChange,
                             onFilterChange = onFilterChange,
+                            onSourceSelect = onSourceSelect,
                             onRefresh = onRefresh,
-                            onHideGame = onHideGame,
                             onOpenAddGames = onOpenAddGames,
                             onDismissMessage = onDismissMessage,
+                            onNavigateBack = onNavigateBack,
+                            onTabSelect = onTabSelect,
                             onAddGame = onAddGame,
+                            onToggleFavorite = onToggleFavorite,
                             widthClass = when {
                                 widthDp < 600 -> ArvexWidthClass.Compact
                                 widthDp < 840 -> ArvexWidthClass.Medium

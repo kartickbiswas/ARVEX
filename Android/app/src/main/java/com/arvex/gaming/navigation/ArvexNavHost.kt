@@ -29,7 +29,12 @@ fun ArvexNavHost(
         modifier = modifier,
     ) {
         arvexNavDestinations.forEach { destination ->
-            composable(destination.route) { DestinationContent(destination) }
+            composable(destination.route) {
+                DestinationContent(
+                    destination = destination,
+                    onNavigateBack = { navController.navigateUp() },
+                )
+            }
         }
     }
 }
@@ -39,10 +44,13 @@ fun ArvexNavHost(
  * explicit: a destination without a screen is a compile error, not a silent fallback.
  */
 @Composable
-private fun DestinationContent(destination: TopLevelDestination) {
+private fun DestinationContent(
+    destination: TopLevelDestination,
+    onNavigateBack: () -> Unit,
+) {
     when (destination) {
         TopLevelDestination.Home -> HomeScreen()
-        TopLevelDestination.GameSpace -> GameSpaceRoute()
+        TopLevelDestination.GameSpace -> GameSpaceRoute(onNavigateBack = onNavigateBack)
         TopLevelDestination.Portal -> PortalScreen()
         TopLevelDestination.Store -> StoreScreen()
         TopLevelDestination.Tools -> ToolsScreen()
