@@ -1,10 +1,13 @@
 # ARVEX — Architecture
 
 **Status:** Phase 0 architecture direction accepted. The Phase 1 shell, theme, navigation, shared
-components, the persistence layer and the installed-game library (including the Game Space screen)
-are implemented. Remaining V1 modules (Home game integration, Portal, Store, Performance Center,
-Gaming Bar) are not started. Some exact technical choices remain unresolved and are marked below.
-**Last updated:** 2026-12-12
+components, the persistence layer, the installed-game library, the Game Space screen and native
+Android game launching and management are implemented. Task 1.8K is complete and approved
+(2026-12-13). Remaining V1
+modules (game activity tracking, Home game integration, onboarding, Portal, Store, Performance
+Center, Game Bar, availability system, Module Manager) are approved direction only and are not
+started. Some exact technical choices remain unresolved and are marked below.
+**Last updated:** 2026-12-13
 
 ## 1. Scope
 
@@ -37,7 +40,7 @@ metric, or provider has been validated.
 | Present | Navigation, manual DI, DataStore persistence, installed-game discovery, Game Space UI |
 | Not present | Room, networking, serialization, benchmarking, Hilt/Koin, image-loading libraries |
 | Theme | Dark-only `ARVEXTheme` (ADR 0003): no light scheme, no `darkTheme` switch, no dynamic color |
-| Permissions | None declared in the manifest; discovery uses a narrow launcher query only |
+| Permissions | `REQUEST_DELETE_PACKAGES` only (normal install-time permission for the system uninstall confirmation); discovery uses a narrow launcher query |
 | Git | `master` at `dcd5007` plus the current uncommitted feature work; no remote pushes authorized |
 
 Navigation is real: `ArvexAdaptiveNavigation` owns the only `Scaffold` and switches between bottom-bar,
@@ -377,6 +380,7 @@ Constraints:
 | Notifications | `POST_NOTIFICATIONS` (API 33+) | Runtime permission |
 | Audio recording | `RECORD_AUDIO` | Deferred; requires consent |
 | Storage | MediaStore/SAF | No broad storage permission by default |
+| System uninstall confirmation | `REQUEST_DELETE_PACKAGES` (normal, install-time) | The package installer closes its dialog without it; it never allows a silent delete. Verified in Task 1.8K on API 37 |
 
 - Request permissions in context with a rationale and a denial path.
 - Re-check permission state on resume.
@@ -628,21 +632,139 @@ circular containers, and the Android platform card showing the real count
 from layout and unit tests only; no emulator or AVD exists on this machine. No performance claim is
 made for `LazyVerticalGrid` beyond it being the virtualised list API.
 
+### 12.4 Game launching and management (Task 1.8K, completed and approved 2026-12-13)
+
+Launching is a small, platform-aware pipeline. The domain holds the contract; only the Android data
+layer touches `PackageManager` and intents.
+
+```text
+GameSpaceScreen --(tap)--> GameSpaceViewModel.launch(game)
+                              |  in-flight guard + 1 s duplicate window
+                              v
+                        GameLauncher (core/domain)
+                              |  routes by PlatformId
+                              v
+                     DefaultGameLauncher -> PlatformGameLauncher
+                                                `-- AndroidGameLauncher (core/data/game)
+                                                      |-- package installed?
+                                                      |-- application enabled?
+                                                      |-- launcher activity resolvable?
+                                                      `-- startActivity -> GameLaunchOutcome
+```
+
+**Typed outcomes.** `GameLaunchOutcome` is a sealed value: `Dispatched`, `UnsupportedPlatform`,
+`NotInstalled`, `Disabled`, `LaunchTargetMissing`, `SecurityRestricted`, `ActivityNotFound` and
+`Failed`. `Dispatched` means only that Android accepted the intent; ARVEX does not claim that the
+game started, drew a frame or stayed open. A platform with no registered launcher returns
+`UnsupportedPlatform`, never a fake success, so future Portal integrations become launchable by
+registering one `PlatformGameLauncher` (`DefaultGameLauncher` needs no change). `GameLaunchTarget` is
+pure Kotlin; the last known launcher activity is a hint, because an update can move it.
+
+**Live checks.** `AndroidGameLauncher` re-reads the package on every request instead of trusting the
+library scan: it catches `NameNotFoundException`, reports `Disabled` from `ApplicationInfo.enabled`,
+prefers the explicit launcher component only while `resolveActivity` still finds it, falls back to
+`getLaunchIntentForPackage`, and starts with `FLAG_ACTIVITY_NEW_TASK`. `SecurityException`,
+`ActivityNotFoundException` and other recoverable `RuntimeException`s map to their own outcomes.
+The only manifest addition is `REQUEST_DELETE_PACKAGES`, for the system uninstall dialog; the launch
+path itself needs no permission.
+
+**Duplicate prevention.** The ViewModel drops a request while one is running and for one second after
+Android accepted a launch. The clock is injectable, so the rule is unit-tested without sleeping. A
+dispatched launch shows no message; only a failure shows one, with the real reason.
+
+**Management sheet.** Long press opens a Material 3 `ModalBottomSheet`; a single tap launches. The
+sheet shows the real launcher icon in a circle, the real title, the selected platform and the scan's
+availability, and its action list scrolls. Actions in order: Launch game, Add/Remove favorite, App
+info, Hide from Game Space, Uninstall game (destructive color). The sheet is stateless: it receives
+the game, favorite state and callbacks, and `GameSpaceViewModel.managementGame` owns the selection.
+The favorite control remains a sibling overlay, so it never launches or opens the sheet.
+
+**Hide and uninstall.** Hide reuses `UserGameOverridesRepository.hide` after an `AlertDialog` that
+says it does not uninstall and that Add games restores the game; the hidden game leaves the library
+and its sheet closes. Uninstall uses `Intent.ACTION_DELETE` with `EXTRA_RETURN_RESULT` through
+`ActivityResultContracts.StartActivityForResult`, so Android owns the confirmation and the app never
+deletes a package itself. `REQUEST_DELETE_PACKAGES` is declared because the package installer
+otherwise closes its confirmation immediately on the verified device; it is a normal install-time
+permission, adds no runtime prompt, and does not permit a silent uninstall. The library refreshes
+only after `RESULT_OK`, and a cancel changes nothing; a
+`BroadcastReceiver` for package added/removed/changed/replaced refreshes it for changes made in
+system settings. App details uses `ACTION_APPLICATION_DETAILS_SETTINGS` with a `package:` URI. Both
+intents are built in `core/data/game` and tested without starting anything.
+
+**Verified — first pass.** On the physical Nothing A069 (Android 17 / API 37, 2026-12-13): the
+connected suite passes (155 tests, 0 failures), including tap-to-launch callbacks, long-press sheet
+actions and order, favorite independence, hide confirmation and cancel, app-info and uninstall
+intents, portrait and landscape sheet layouts at a large font scale, and a controlled launch-failure
+capture. The full host unit suite passes (175 tests, 0 failures) and lint reports 0 errors and 18
+warnings, the same warning set as the Task 1.8J baseline. A real single-tap launch was observed:
+Android moved to `com.elementagames.silverpalace.google/com.epicgames.unreal.GameActivity`. The
+failure path was rendered from a controlled state, not by uninstalling a user app, and no mock is
+presented as a real launch. Tablet evidence comes from layout tests only.
+
+**Verified — final pass (same device, 2026-12-13).** A disposable test game
+(`com.arvex.testgame`, built only for this check) was used for the flows that must not touch a
+personal app:
+
+- **App info:** the sheet opened `com.android.settings/…SpaActivity` at the real Among Us page.
+- **Uninstall cancellation:** the system confirmation opened from the app; Cancel returned to
+  ARVEX with the package still installed and the sheet unchanged.
+- **Uninstall confirmation:** Confirm removed the package, closed the sheet, and refreshed the
+  library from 4 to 3 games without a manual refresh. The favorite entry and the rest of the
+  override store were unchanged.
+- **Defect found and fixed:** the first attempts produced no dialog. Logcat showed
+  `UninstallRepository: Uid … does not have REQUEST_DELETE_PACKAGES`, so the package installer
+  closed immediately. After the manifest addition, the dialog opened from the app as intended.
+- **Package-change refresh:** reinstalling the test game while ARVEX was open made its card and
+  real favorite state reappear without a manual refresh; removing it again removed the card.
+- **Hide and restore:** Hide showed the confirmation copy, removed the card, kept the app
+  installed, and wrote only the hidden set. Add games listed the app again; Add restored the card
+  and cleared the hidden entry. The rest of the override file was intact.
+- **State preservation:** a search for “silver” and the selected sort survived a real launch of
+  Silver Palace and the return to ARVEX. The favorite control and the long press never started a
+  game; focus stayed in ARVEX for the whole sheet interaction.
+- **Large font and landscape:** at 1.30 font scale in portrait, all five actions were visible. In
+  landscape at the same scale the sheet scrolled to reach Uninstall game. All five actions were
+  reported by the accessibility tree with their real labels.
+- **Duplicate prevention:** the clock is `System.nanoTime() / 1_000_000` (monotonic), injected in
+  tests, with an in-flight job guard and a one-second post-dispatch window. The device run did not
+  produce a second activity for a repeated request; the rule itself is unit-tested.
+- **Limitations kept:** filter and scroll persistence were not separately observed on the physical
+  device in the final pass; they rest on the retained ViewModel/grid state and the instrumented
+  tests. Tablet evidence is layout-test only, and the `REQUEST_DELETE_PACKAGES` behavior was
+  verified on one API 37 device.
+
+The disposable package was removed after the checks, and the device library is back to the three
+real games. Screenshots for the review are in
+`UI Reference Images/gamespace-1.8k-review/` (`gamespace-sheet-portrait.png`,
+`gamespace-sheet-favorite.png`, `gamespace-hide-confirmation.png`,
+`gamespace-sheet-landscape.png`, `gamespace-sheet-landscape-scrolled.png`,
+`gamespace-sheet-landscape-largefont.png`, `gamespace-sheet-landscape-largefont-scrolled.png`,
+`gamespace-launch-failure.png`). That folder is review evidence and is not part of the source
+commit.
+
 ## 13. Portal integration boundaries
 
-Portal detects and launches supported external apps/environments:
+Portal is a major release target and a primary product highlight. It detects and launches supported
+external apps/environments:
 
 - Emulator apps and supported platform launchers.
 - PC remote-play/streaming clients where installed.
-- Steam and PC sources only through supported installed clients.
+- Steam and Epic Games only through supported installed clients and supported authentication.
 - Linux/desktop environments only through user-installed apps/VMs where the device supports them.
+- Cloud Gaming initially shows “Coming soon”; no server infrastructure is built.
 
 Rules:
 
 - Prefer explicit intents/launcher activities; validate package/intent data.
-- Show Available / Setup required / Unsupported with a reason.
+- Show Available / Install required / Setup required / Experimental / Unsupported / Coming soon
+  with a reason.
 - Do not bundle emulator cores, BIOS, ROMs, Steam SDK/runtime, Linux, or PC infrastructure.
 - Do not claim universal controller/streaming/Linux support.
+- Steam, Epic and PC functionality stay dependent on verified feasibility, licensing and supported
+  authentication; no integration is shown as working before it is.
+- Evaluate DroidDeck and other suitable open-source projects before implementing a complex gaming
+  environment from scratch. Check the licence first.
+- Portal games join the Game Space library and Recently Played through the same domain contracts.
 - The supported integration list is unresolved and requires research/device testing.
 
 ## 14. Store commerce boundaries
@@ -702,17 +824,78 @@ Rules:
 1. Exact crimson brand value and accessible text accent.
 2. Exact navigation library and version.
 3. Dependency alignment scope/versions.
-4. Recently Played future Usage Access.
-5. Discover/Suggested content source and licensing.
+4. Recently Played future Usage Access (optional, never required).
+5. Suggested Games content source and licensing (Discover is no longer a Home section).
 6. Store commercial provider and policy model.
 7. Background monitoring beyond foreground-first behavior.
 8. Real-device capability validation (telemetry, overlay, capture).
-9. Detailed Portal integration support list.
-10. Persistence schema and Room timing.
+9. Detailed Portal integration support list, including DroidDeck evaluation and licences.
+10. Persistence schema and Room timing; activity-history retention limit.
 11. Compact navigation label confirmation (approved “Games”, visual verification pending).
 12. Audio recording scope (deferred).
+13. Exact Shizuku capability set and per-capability approval flow.
+14. OEM gaming-overlay detection rules and supported restoration paths.
+15. Module distribution and signing model for optional modules.
 
-## 18. Change control
+## 18. Planned platform systems (approved direction, not implemented)
+
+These systems are approved in direction. None is implemented, and none may be described as
+available until its task is complete and verified.
+
+### 18.1 Feature availability
+
+- One availability model shared by Portal, Tools, Store and Module Manager.
+- States: Available, Install required, Setup required, Experimental, Unsupported, Coming soon.
+- Availability derives from real implementation, permission state, installed modules and device
+  capabilities. A missing integration is never registered as a fake platform.
+- The existing `GamePlatformRegistry` is the first consumer pattern: only visible/configured
+  platforms are offered.
+
+### 18.2 Privileged Access Manager (Shizuku)
+
+- Shared infrastructure for Performance Center, Game Bar and advanced tools.
+- Optional: ARVEX stays functional without Shizuku or root.
+- Detect availability and authorization; handle denial, revocation and service disconnection.
+- Expose only supported capabilities through shared contracts.
+- Require explicit approval before changing a system setting; preserve original values and restore
+  them where possible.
+- Never claim unrestricted system access.
+
+### 18.3 Onboarding and permission management
+
+- Three stages: welcome, permission setup, device preparation.
+- Every optional permission is skippable, with an explanation of the feature that becomes
+  unavailable.
+- Usage Access, display over other apps and notifications are requested in context.
+- Status is re-checked on return from system settings.
+- Package visibility stays a manifest `<queries>` configuration, not a runtime permission.
+- No microphone, camera, screen capture or broad storage request during onboarding.
+
+### 18.4 Game Activity Tracking
+
+- Record ARVEX-initiated launches only, with a typed outcome and monotonic dispatch time.
+- Local, bounded history; no playtime or session-length claim without a verified source.
+- Usage Access remains a separate optional source.
+
+### 18.5 Game Bar Compatibility Manager
+
+- Detect known OEM and Play Games overlays where possible.
+- Give device-specific setup guidance and prefer disabling a conflicting overlay, not a whole
+  service.
+- Never disable an OEM service automatically; require explicit confirmation and support
+  restoration.
+- Android has no universal default Game Bar role; do not claim universal replacement.
+
+### 18.6 Module Manager, Devices and Tools
+
+- Module Manager controls optional modules (Connect, Studio); Performance Center and Game Bar stay
+  built-in.
+- Devices covers controller, keyboard and mouse inventory and guidance.
+- The Tools dashboard groups Performance Center, Game Bar, Devices, Module Manager, Connect and
+  Studio with availability and permission requirements shown before entry.
+
+
+## 19. Change control
 
 - Do not convert an unresolved item into an accepted decision without owner approval.
 - Record significant architecture changes in `Docs/decisions/`.

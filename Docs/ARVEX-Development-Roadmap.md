@@ -1,15 +1,43 @@
 # ARVEX — Development Roadmap
 
 **Status:** Phase 0 documentation and decisions completed. Phase 1 is **in progress**: Stages 1.1,
-1.2, 1.4, 1.5, 1.6, 1.7 and 1.8 are complete, and Task 1.8J (Game Space UI and platform registry)
-is completed with local commit `feat(gamespace): finalize adaptive library UI and platform registry`.
-Verified baseline: 164 unit tests, 141 instrumented tests on Nothing A069, zero lint errors, and a
-successful debug build and installation. No delivery dates are committed.
+1.2, 1.4, 1.5, 1.6, 1.7 and 1.8 are complete, and Task 1.8K (game launching and management) is
+**complete and approved** (2026-12-13). Task 1.8J is committed as
+`feat(gamespace): finalize adaptive library UI and platform registry`; Task 1.8K is committed as
+`feat(gamespace): implement native game launching and management`.
+Verified baseline after Task 1.8K: 175 unit tests passed, 155 instrumented tests passed on Nothing
+A069, 0 lint errors, 18 existing lint warnings (the same set as the 1.8J baseline), and a successful
+debug build and installation. No delivery dates are committed.
 **Last updated:** 2026-12-13
 
 Phases are ordered by dependency, not by calendar. A phase may overlap the next only when it does
-not create rework. Game Space, Performance Center, and Gaming Bar remain mandatory V1 modules; they
+not create rework. Game Space, Performance Center and Game Bar remain mandatory V1 modules; they
 are not cancelled or removed.
+
+## Status vocabulary
+
+| Status | Meaning |
+| --- | --- |
+| **Implemented** | Code exists, is tested, and is verified on a device. |
+| **Under review** | Implemented, verified, and waiting for owner approval. No further work starts. |
+| **Approved planned** | Direction accepted; implementation has not started. |
+| **Feasibility research** | Depends on technical, licensing or authentication checks that are not done. |
+| **Deferred** | Explicitly out of the current scope. |
+
+## Product direction (approved 2026-12-13)
+
+ARVEX is a unified Android-first gaming ecosystem, not only a game launcher.
+
+- **Name:** ARVEX. **Tagline:** Beyond Games.
+- **Primary navigation:** Home, Game Space, Portal, Store, Tools.
+- **Design:** professional dark language inspired by Steam and Xbox, with restrained crimson
+  accents. Existing approved screens keep their design.
+- **Built-in base features:** Home, Game Space, native Android launching, game management, game
+  activity tracking, Performance Center, Game Bar, feature availability management, Module Manager,
+  settings and permission management.
+- **Built-in does not mean always enabled.** A permission or background service stays off until the
+  user turns it on and the platform allows it.
+- **No fake functionality.** Unavailable integrations are labeled, never simulated.
 
 ## Phase 0 — Environment, foundation, and decisions (Completed for documentation scope)
 
@@ -35,7 +63,7 @@ are not cancelled or removed.
 ## Phase 1 — App shell and design system (In progress)
 
 Phase 1 delivers the approved shell, theme, navigation, shared components, and an honest Home
-composition with empty states. It does not implement Game Space, Performance Center, or Gaming Bar
+composition with empty states. It does not implement Game Space, Performance Center, or Game Bar
 features.
 
 ### Stage 1.1 — Approved dependency alignment
@@ -222,16 +250,6 @@ instrumented tests.
 
 **Objective:** Build the reusable components needed by Home and later features.
 
-**Files expected to change:**
-
-- `Android/app/src/main/java/com/arvex/gaming/core/designsystem/` (new): components, previews, and
-  tokens.
-- Component tests.
-
-**Dependencies:**
-
-- Stage 1.2.
-
 **Acceptance criteria:**
 
 - Screen scaffold with optional insets; the shell applies them once by default.
@@ -243,63 +261,30 @@ instrumented tests.
 - Empty/error state with no fake data.
 - Components are stateless where practical and use theme tokens.
 
-**Required tests:**
-
-- Compose semantics tests for TalkBack labels and roles.
-- 48 dp target checks.
-- Fallback-artwork test.
-- Font-scale and reduced-motion checks.
-
 ### Stage 1.7 — Home screen composition
 
-**Status:** Complete. Home shows the five approved sections with honest empty content; no data
-source, ViewModel, or mock content was added. Task 4.8 then restyled Home as the approved launcher
-dashboard: branded header, featured fallback banner, and compact honest states.
+**Status:** Complete. Home shows the approved launcher dashboard with honest empty content; no
+data source, ViewModel, or mock content was added. Task 4.8 restyled Home with a branded header,
+featured fallback banner, and compact honest states. The finalized four-section Home direction in
+the feature specification still needs a Home data task (see Task 2.2).
 
 **Objective:** Compose the approved Home structure with honest empty states.
 
-**Files expected to change:**
-
-- `Android/app/src/main/java/com/arvex/gaming/feature/home/` (replaces the placeholder screen).
-  No ViewModel is added until a real data source exists.
-- Home UI tests.
-
-**Dependencies:**
-
-- Stages 1.2, 1.4, 1.5, and 1.6.
-- Data sources may remain empty/unavailable until Phase 2/5; do not fabricate data.
-
 **Acceptance criteria:**
 
-- Branded header, featured banner, and exactly five sections, in order: Recently Played, Installed
-  Games, Performance Overview, Discover, Suggested Games.
-- The featured banner shows no invented game and no Play action without a launch target.
+- Branded header, and sections in the approved order, with no invented game and no Play action
+  without a launch target.
 - Recently Played and Installed Games show artwork only; no visible names or nested containers.
 - TalkBack exposes game names for icon-only tiles.
 - Performance Overview shows real values or explicit unavailable states.
-- Discover/Suggested show an honest empty state until a legitimate content source is approved.
 - No ads, sponsored placement, or fabricated availability.
 - Portrait, landscape, and larger widths preserve hierarchy.
 
-**Required tests:**
-
-- Compose UI tests for section order and absence of Featured.
-- Semantics tests for icon-only tiles.
-- Empty-state tests.
-- Adaptive/layout tests.
-
 ### Stage 1.8 — Tests and accessibility verification
 
+**Status:** Complete for Phase 1; extended by every later feature task.
+
 **Objective:** Verify Phase 1 honestly and record the results.
-
-**Files expected to change:**
-
-- Unit/UI test files under `Android/app/src/test/` and `Android/app/src/androidTest/`.
-- Documentation only if verification results or unresolved items change.
-
-**Dependencies:**
-
-- Stages 1.1–1.7.
 
 **Acceptance criteria:**
 
@@ -309,31 +294,19 @@ dashboard: branded header, featured fallback banner, and compact honest states.
 - If no device is available, that is reported explicitly rather than claimed as verified.
 - No Android feature outside Phase 1 scope is implemented.
 
-**Required tests:**
-
-```powershell
-$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-cd D:\ARVEX\Android
-.\gradlew.bat :app:assembleDebug
-.\gradlew.bat :app:testDebugUnitTest
-.\gradlew.bat :app:lintDebug
-```
-
-Plus the unit/UI tests added in Stages 1.4–1.7 and manual accessibility checks where possible.
-
 ### Phase 1 exit criteria
 
 - The app is dark-only, branded, and accessible.
 - All five destinations are reachable and adaptive.
 - Shared components are reusable and documented.
-- Home has exactly the five approved sections and no fabricated content.
+- Home has exactly the approved sections and no fabricated content.
 - The build, unit tests, and lint pass.
 - Phase 2 decisions (game classification, Recently Played source, persistence schema) are
   approved.
 
 ## Phase 1.5 — Capability feasibility spikes (Recommended before Phase 2)
 
-Validate on real devices before committing Phases 2–4:
+Validate on real devices before committing Phases 2–5:
 
 - Which telemetry metrics are readable, and which are unavailable.
 - Package visibility/launcher discovery and the narrow `<queries>` strategy.
@@ -341,70 +314,192 @@ Validate on real devices before committing Phases 2–4:
 - `MediaProjection` consent, foreground-service type, notification, and stop behavior.
 - External app launch/intent validation for Portal.
 - Whether Usage Access is acceptable for future Recently Played.
+- Shizuku availability, authorization states, and which privileged capabilities are real.
+- OEM gaming overlays (Nothing Game Mode, Samsung Game Booster, Xiaomi Game Turbo, Google Play
+  Games) and any supported, reversible conflict handling.
+- Emulator front-ends, DroidDeck, and other open-source gaming environments for Portal.
 
 Record results as documentation updates and, where needed, new ADRs. Do not add a dependency or
 permission before its spike is reviewed.
 
-## Phase 2 — Game Space (V1 mandatory)
+## Phase 2 — Game Space, activity, and Home data (V1 mandatory)
 
-- Library of installed games with icon/artwork.
-- Game classification: `CATEGORY_GAME`, launcher activities, and user overrides.
-- Favorites and collections (local persistence).
-- Launch and open-app-store actions.
-- Sort/filter, search, and game management entry points.
-- Narrow `<queries>`/package-visibility handling; no default `QUERY_ALL_PACKAGES`.
-- Icon fallback and accessibility labels.
-- ARVEX-initiated launch tracking for Recently Played.
+Task 1.8K is **complete and approved** (2026-12-13). The items below it are **approved planned**
+unless marked.
 
-Exit criteria: installed games are discoverable within platform limits, launch works, and empty
-states are honest.
+### Task 1.8K — Game launching and management (completed, approved 2026-12-13)
+
+- Native Android launch with typed outcomes and duplicate prevention.
+- Long-press management sheet: launch, favorite, app info, hide, system uninstall.
+- Verified on Nothing A069: app info, system uninstall cancel/confirm with a disposable app,
+  package-change refresh, hide-and-restore, favorite preservation, and search/sort preservation
+  after a real launch.
+- Correction found during final verification: `REQUEST_DELETE_PACKAGES` must be declared, or the
+  system uninstall confirmation closes immediately. It is a normal install-time permission: no
+  runtime prompt and no silent delete. Android still owns the confirmation.
+- Limitation: filter and scroll persistence were not separately observed on the physical device in
+  the final pass. They rest on the retained ViewModel/grid state and the instrumented tests. Search
+  and sort persistence were observed on the device after a real launch.
+- Tablet evidence remains layout-test only; no emulator exists on this machine.
+
+### Task 2.1 — Game Activity Tracking (next task, approved planned)
+
+- Record ARVEX-initiated launches only, with the monotonic dispatch time and the real outcome.
+- Provide Recently Played data to Home and Game Space without claiming gameplay time.
+- Keep history local, bounded, and separate from the library and favorite stores.
+- Usage Access stays a separate, optional source; never required for the basic feature.
+- Do not record playtime, FPS, or session length until a verified source exists.
+
+### Task 2.2 — Home data integration and UI
+
+- Finalized section order: Recently played, Installed games, Performance overview, Suggested games.
+- Recently played and installed games use clean icon presentation with no nested containers.
+- Suggested games may use richer artwork and information.
+- Profile and settings are reachable from the Home header.
+- No advertisements or promotional sections.
+- The current featured banner and Discover section are replaced only when the new structure is
+  implemented; until then the existing Home stays honest and unchanged.
+
+### Task 2.3 — Onboarding and centralized permission management
+
+Three stages, all optional permissions skippable:
+
+- **A — Welcome:** product introduction, core features, no mandatory account for local gaming.
+- **B — Permission setup:** Usage Access (game detection and activity), display over other apps
+  (Game Bar), notifications (service controls). Advanced: optional Shizuku authorization, battery
+  optimization exemption only where justified.
+- **C — Device preparation:** capability detection, game discovery, local preferences, open Home.
+- Explain each permission and the feature that becomes unavailable if it is declined.
+- Re-check real permission status on return from system settings.
+- Package visibility stays a manifest configuration, not a runtime permission.
+- Never request microphone, camera, screen capture, or broad storage during onboarding.
+
+### Task 2.4 — Device capability detection and privileged access foundation
+
+- A shared capability model feeds Portal, Tools, Performance Center, and the availability system.
+- Introduce the shared Privileged Access Manager (Shizuku):
+  - optional; ARVEX works without it;
+  - detects availability and authorization;
+  - handles denial, revocation, and service disconnection;
+  - exposes capabilities through shared contracts;
+  - requires explicit approval before a system change and restores original values where possible;
+  - never claims unrestricted system access.
+- Performance Center, Game Bar, and later tools reuse this manager.
 
 ## Phase 3 — Performance Center (V1 mandatory, foreground-first)
 
 - Per-metric capability detection for memory, battery, storage, thermal status, CPU, and FPS where
-  verified.
+  verified; GPU information where a documented source exists.
 - Foreground sampling with lifecycle-aware start/stop and battery-conscious intervals.
-- Clear “unavailable on this device” states with reasons.
+- Clear “unavailable on this device” states with reasons; distinguish measured, estimated and
+  unavailable values.
 - No background monitoring by default.
 - No claim of system-wide clock control; modes affect ARVEX behavior only.
 - No fabricated CPU/GPU temperatures or FPS.
+- Optional advanced capabilities only through the Privileged Access Manager.
 
 Exit criteria: every displayed value is measured and sourced; unavailable metrics are labeled;
 sampling stops when the screen is not visible.
 
-## Phase 4 — Gaming Bar (V1 mandatory)
+## Phase 4 — Game Bar and overlay compatibility (V1 mandatory)
 
 - In-app gaming panel that works without overlay permission.
 - Optional overlay permission flow and education.
-- Draggable, dismissible bar with screenshot, record, performance, and quick tools.
+- Draggable, dismissible bar with screenshot, record, performance, and quick tools; floating handle
+  plus notification and Quick Settings shortcuts where supported.
 - `MediaProjection` consent + foreground service for capture; visible notification and stop
   control.
 - Handle permission revocation, secure/DRM content, and overlay input conflicts.
-- Configuration and persistence of bar position/actions.
-- Audio recording deferred; no persistent background operation by default.
+- Game Bar Compatibility Manager:
+  - detect known gaming services where possible (Nothing Game Mode, Samsung Game Booster, Xiaomi
+    Game Turbo, Google Play Games overlays, other OEM services);
+  - provide device-specific setup guidance;
+  - prefer disabling a conflicting overlay rather than a whole service;
+  - never disable an OEM service automatically;
+  - optional Shizuku management only for verified devices, with explicit confirmation and
+    restoration;
+  - do not interfere with thermal management or manufacturer performance services.
+- Android has no universal default Game Bar role; do not claim ARVEX replaces system overlays
+  universally.
 
 Exit criteria: the in-app panel works without overlay permission, a floating bar never appears
 without consent, capture always shows an ongoing notification, and revocation is handled without
 crashing.
 
-## Phase 5 — Home data, Portal, Store, Tools depth
+## Phase 5 — Platform systems, Portal, Store, and Tools depth
 
-- Home: wire real ARVEX-initiated Recently Played and installed data; connect Performance Overview
-  to verified telemetry; approve a Discover/Suggested content source before showing content.
-- Portal: detect emulators/streaming clients; capability-based source list; no bundled
-  Linux/Steam/emulator infrastructure.
-- Store: commercial/provider/legal decision first; then catalog and local wishlist. Checkout,
-  orders, gift cards, top-ups, purchases, DLC, and subscriptions stay deferred until verified.
-- Tools: Device Hub, Connect, Studio, Utilities, System & Environment Management as their scope is
-  approved.
+### Task 5.1 — Feature availability system and Module Manager
+
+- One availability model shared by Portal, Tools, Store, and Module Manager: Available, Install
+  required, Setup required, Experimental, Unsupported, Coming soon.
+- Availability reflects real implementation, permissions, installed modules, and device
+  capabilities.
+- No fake platforms and no nonfunctional action exposed as available.
+- Module Manager installs, updates, and removes optional modules such as Connect and Studio.
+- Performance Center and Game Bar stay built-in and do not require a module.
+
+### Task 5.2 — Devices and peripherals
+
+- Controllers, keyboard, and mouse inventory and connection guidance.
+- Input capability reporting without claiming universal support.
+
+### Task 5.3 — ARVEX Portal foundation
+
+- A real capability-based source list with availability and reasons.
+- Detect installed emulators and streaming clients; explain setup when missing.
+- Optional module installation through the Module Manager.
+- Import and manage Portal games, then show them in Game Space and Recently Played.
+- Platform-specific launching through the existing `PlatformGameLauncher` contract.
+- Controller and peripheral compatibility guidance.
+- Cloud Gaming shows “Coming soon”; no streaming server infrastructure is built.
+- Evaluate DroidDeck and other compatible open-source projects before building a complex gaming
+  environment from scratch; check licenses first.
+
+### Task 5.4 — Emulator integration (feasibility research)
+
+- Discovery, import, and launch through front-end intents.
+- No bundled emulator cores, BIOS, ROMs, or copyrighted firmware.
+
+### Task 5.5 — PC gaming compatibility (feasibility research)
+
+- Only through verified installed clients or supported environments; no bundled PC runtime.
+- Licensing, authentication, and hardware limits are recorded before any claim.
+
+### Task 5.6 — Steam and Epic Games integrations (feasibility research)
+
+- Depend on verified technical feasibility, licensing, and supported authentication.
+- Never represent an unavailable integration as working.
+
+### Task 5.7 — Unified Portal and Game Space integration
+
+- One library view across Android, Portal sources, and supported accounts.
+- Recently Played joins ARVEX-initiated launches from every supported platform.
+- Per-platform availability and launch outcomes stay honest and typed.
+
+### Task 5.8 — Tools dashboard and Settings
+
+- Tools: Performance Center, Game Bar, Devices, Module Manager, ARVEX Connect, ARVEX Studio.
+- Connect and Studio are optional modules; network monitoring and advanced utilities can be
+  evaluated later.
+- Settings and permission management share the centralized permission system.
+- Store remains catalog + local wishlist until commerce is approved; checkout, orders, gift cards,
+  top-ups, purchases, DLC, and subscriptions stay deferred.
 
 ## Phase 6 — Quality and release readiness
 
 - Macrobenchmark baseline, startup and jank budget (start earlier if tooling is approved).
 - Accessibility pass (TalkBack, font scale, landscape/controller).
-- Security review (permissions, exported components, capture/overlay).
+- Security review (permissions, exported components, capture/overlay, privileged access).
 - Release signing, versioning, and store listing assets.
 - Device matrix testing.
+
+## Later development (deferred)
+
+- ARVEX Connect.
+- ARVEX Studio.
+- ARVEX Store commerce.
+- Cloud Gaming.
+- Additional platform compatibility.
 
 ## Cross-cutting work
 
@@ -423,5 +518,5 @@ crashing.
 - Store checkout, orders, gift cards, top-ups, purchases, DLC, and subscriptions until the
   commercial/legal/policy model is approved.
 - Background performance monitoring beyond foreground-first behavior.
-- Gaming Bar audio recording.
-- Usage Access for system-wide Recently Played.
+- Game Bar audio recording.
+- Usage Access as a mandatory requirement for Recently Played.

@@ -100,6 +100,37 @@
     <string name="gamespace_add_action">Add</string>
     <string name="gamespace_retry">Try again</string>
 
+    <!-- Launch. A dispatched intent is not proof of gameplay, so there is no success message. -->
+    <string name="gamespace_launch_not_installed">%1$s is not installed on this phone.</string>
+    <string name="gamespace_launch_disabled">%1$s is disabled on this phone. Enable it in Android settings to play.</string>
+    <string name="gamespace_launch_target_missing">%1$s has no launchable activity right now.</string>
+    <string name="gamespace_launch_unsupported_platform">Launching is not available for this platform yet.</string>
+    <string name="gamespace_launch_restricted">Android did not allow ARVEX to launch %1$s.</string>
+    <string name="gamespace_launch_failed">%1$s could not be launched. Try again from the game’s own app.</string>
+
+    <!-- Management sheet. Long press opens it; every action is named plainly. -->
+    <string name="gamespace_manage_platform_status">%1$s · %2$s</string>
+    <string name="gamespace_manage_launch">Launch game</string>
+    <string name="gamespace_card_long_press">Game options</string>
+    <string name="gamespace_manage_add_favorite">Add to favorites</string>
+    <string name="gamespace_manage_remove_favorite">Remove from favorites</string>
+    <string name="gamespace_manage_app_info">App info</string>
+    <string name="gamespace_manage_hide">Hide from Game Space</string>
+    <string name="gamespace_manage_uninstall">Uninstall game</string>
+    <string name="gamespace_manage_status_available">Ready to launch</string>
+    <string name="gamespace_manage_status_disabled">Disabled on this phone</string>
+    <string name="gamespace_manage_status_missing">No launchable activity</string>
+
+    <!-- Hide confirmation. Hiding is reversible and never removes the app. -->
+    <string name="gamespace_hide_dialog_title">Hide %1$s?</string>
+    <string name="gamespace_hide_dialog_message">This removes the game from Game Space but does not uninstall it. You can add it back later with Add games.</string>
+    <string name="gamespace_hide_confirm">Hide</string>
+    <string name="gamespace_hide_cancel">Cancel</string>
+
+    <!-- Management actions Android could not start. -->
+    <string name="gamespace_app_info_unavailable">App info is not available for this game.</string>
+    <string name="gamespace_uninstall_unavailable">Android could not start the uninstall flow.</string>
+
     <string name="gamespace_message_added">%1$s was added to your library.</string>
     <string name="gamespace_message_hidden">%1$s was hidden from your library.</string>
     <string name="gamespace_message_failed">That change could not be saved.</string>

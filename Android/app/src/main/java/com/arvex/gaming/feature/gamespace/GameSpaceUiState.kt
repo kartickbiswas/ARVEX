@@ -2,6 +2,7 @@ package com.arvex.gaming.feature.gamespace
 
 import com.arvex.gaming.core.domain.AvailablePlatform
 import com.arvex.gaming.core.domain.GameCandidate
+import com.arvex.gaming.core.domain.GameLaunchOutcome
 import com.arvex.gaming.core.domain.GameDiscoveryFailure
 import com.arvex.gaming.core.domain.PlatformId
 import com.arvex.gaming.core.model.Game
@@ -58,6 +59,18 @@ enum class GameSpaceMessageKind {
     GameAdded,
     GameHidden,
     ActionFailed,
+
+    // Launch failures carry their reason so the screen can explain the real cause.
+    LaunchNotInstalled,
+    LaunchDisabled,
+    LaunchTargetMissing,
+    LaunchUnsupportedPlatform,
+    LaunchRestricted,
+    LaunchFailed,
+
+    // Management actions that Android could not start.
+    AppInfoUnavailable,
+    UninstallUnavailable,
 }
 
 /** Whether favorite storage has loaded; failures never appear as an empty set. */
@@ -139,6 +152,18 @@ data class GameSpaceControls(
     /** Requested platform; resolved against the registry's visible platforms before use. */
     val platformId: PlatformId = PlatformId.Android,
 )
+
+/** Maps a typed launch outcome to the one message the screen should show; success stays silent. */
+internal fun GameLaunchOutcome.toMessageKind(): GameSpaceMessageKind? = when (this) {
+    GameLaunchOutcome.Dispatched -> null
+    GameLaunchOutcome.NotInstalled -> GameSpaceMessageKind.LaunchNotInstalled
+    GameLaunchOutcome.Disabled -> GameSpaceMessageKind.LaunchDisabled
+    GameLaunchOutcome.LaunchTargetMissing -> GameSpaceMessageKind.LaunchTargetMissing
+    GameLaunchOutcome.UnsupportedPlatform -> GameSpaceMessageKind.LaunchUnsupportedPlatform
+    GameLaunchOutcome.SecurityRestricted -> GameSpaceMessageKind.LaunchRestricted
+    GameLaunchOutcome.ActivityNotFound -> GameSpaceMessageKind.LaunchFailed
+    GameLaunchOutcome.Failed -> GameSpaceMessageKind.LaunchFailed
+}
 
 /**
  * Case-insensitive match on the display name or the package name.

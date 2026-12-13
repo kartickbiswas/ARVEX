@@ -6,6 +6,13 @@
         Narrow package visibility for game discovery: only apps with a launcher entry are visible.
         QUERY_ALL_PACKAGES is deliberately not used (Play policy; see ARVEX-Architecture.md §12.1).
     -->
+    <!--
+        Lets the system package installer show its own uninstall confirmation for a game. It is a
+        normal permission granted at install: ARVEX still cannot delete a package silently and no
+        runtime prompt is added (see ARVEX-Architecture.md §12.4).
+    -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />

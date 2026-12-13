@@ -1,262 +1,378 @@
 # ARVEX — Feature Specifications
 
-**Status:** Phase 0 product direction approved; implementation details below are proposed unless
-marked. The app shell, theme, navigation, and shared components exist; feature data is not wired
-and no product feature is implemented yet.
-**Last updated:** 2026-12-12
+**Status:** Product direction approved on 2026-12-13. The app shell, theme, navigation, shared
+components, Game Space library, favorites, and native Android game launching and management are
+**implemented and approved through Task 1.8K** (2026-12-13). All other product features
+below are approved direction unless the section says otherwise; none is implemented yet.
+**Last updated:** 2026-12-13
 
 Every feature must satisfy the platform constraints in `ARVEX-Technical-Constraints.md` and the
 capability rules in `ARVEX-Device-Compatibility.md`.
 
+## Product direction
+
+ARVEX is a unified Android-first gaming ecosystem, not only a game launcher. The tagline is
+**Beyond Games**. Primary navigation is Home, Game Space, Portal, Store, Tools. The design language
+is dark, inspired by Steam and Xbox, with restrained crimson accents.
+
+Built-in base features: Home, Game Space, native Android launching, game management, game activity
+tracking, Performance Center, Game Bar, feature availability management, Module Manager, and
+settings and permission management.
+
+Built-in does not mean enabled by default. A permission or background service stays off until the
+user turns it on. No integration is shown as available before it is real.
+
+| Status | Meaning |
+| --- | --- |
+| Implemented | Code exists, is tested, and is verified on a device. |
+| Under review | Implemented, verified, and waiting for owner approval. |
+| Approved planned | Direction accepted; implementation has not started. |
+| Feasibility research | Depends on technical, licensing, or authentication checks. |
+| Deferred | Explicitly out of the current scope. |
+
 ## 1. Home
 
-**Status:** Approved structure; data wiring is Phase 2/5. Home is a launcher dashboard with a
-branded header, a featured banner, and exactly five sections.
+**Status:** Approved planned revision. The current screen still has a featured banner and a
+Discover section; both are replaced by the structure below in the Home data task.
 
-### Header and featured banner
+### Structure
 
-- The header shows the approved ARVEX logo and wordmark. Search and profile are visible but not
-  interactive until their destinations exist.
-- The featured banner shows the most recent ARVEX-launched game; until launch tracking exists it
-  shows the ARVEX branded fallback.
-- No invented title, artwork, metadata, or Play action. No sponsored placement.
-
-### Sections
+Exactly four sections, in this order:
 
 | # | Section | Content | Rules |
 | --- | --- | --- | --- |
-| 1 | Recently Played | Games launched from ARVEX recently | **Icon/logo only**; no names, no nested cards; initial source is ARVEX-initiated launches |
-| 2 | Installed Games | Installed game library | **Icon/logo only**; no names, no nested cards |
-| 3 | Performance Overview | Measured device metrics | Real values or explicit unavailable state; same per-metric policy as Performance Center |
-| 4 | Discover | Curated/editorial content | Rich artwork, title, description allowed; documented legitimate source |
-| 5 | Suggested Games | Suggestions from library/context | Rich cards allowed; no ads, sponsored placement, or fabricated availability |
+| 1 | Recently played | Games started from ARVEX, across supported platforms | **Icon only**; no names and no nested containers |
+| 2 | Installed games | Installed games across supported platforms | **Icon only**; no names and no nested containers |
+| 3 | Performance overview | Measured device metrics | Real values or an explicit unavailable state |
+| 4 | Suggested games | Suggestions from the library or context | Richer artwork and information allowed; no ads |
 
-The featured banner is not an extra section and must not become a sponsored hero.
+- Profile and settings are reachable from the Home header.
+- No advertisements and no promotional sections.
+- No invented title, artwork, metadata, or Play action.
+- Remaining space after the sections stays empty or shows an honest state; do not add filler.
 
-### Acceptance criteria (proposed)
+### Acceptance criteria
 
-- Recently Played and Installed Games render no visible text labels under artwork.
+- Recently played and installed games render clean icons without extra card containers.
 - Each icon-only tile exposes the game name and action through `contentDescription`.
-- Missing artwork uses the approved fallback icon without a visible name.
-- No nested mini-cards or decorative containers around game icons.
-- Empty states explain how games/content appear; no fabricated sample games.
-- Performance Overview never shows a hardcoded, simulated, or estimated metric.
-- Discover/Suggested show an honest empty state until a legitimate content source is approved.
-- No sponsored, paid, or affiliate placement.
-- The featured banner never shows a Play action without a real launch target.
-- Tap targets ≥48 dp; horizontal rows scroll with stable keys.
-- Landscape keeps the hierarchy readable and does not stretch artwork excessively.
+- Missing artwork uses the approved fallback icon.
+- Empty states explain how games or content appear; no sample games.
+- Performance overview never shows a hardcoded, simulated, or estimated metric.
+- Suggested games show an honest empty state until a legitimate content source is approved.
+- Tap targets are at least 48 dp; rows scroll with stable keys.
+- Portrait, landscape, and larger widths keep the hierarchy.
 
 ### Dependencies
 
-- ARVEX-initiated launch tracking for Recently Played.
-- Package visibility/launcher discovery for Installed Games.
-- Per-metric telemetry for Performance Overview.
-- An approved content source and licensing model for Discover/Suggested.
+Game activity tracking, package discovery, per-metric telemetry, an approved content source.
 
 ## 2. Game Space
 
-**Status:** V1 mandatory. Implemented through Task 1.8J: installed-game discovery and
-classification, adaptive two-tone card library with visible titles, persistent favorites, search,
-availability filter, sorting, manual add and hide, and the dynamic platform registry (Android only).
-Game launching, collections, uninstall and external platform integrations stay deferred.
+**Status:** Implemented and approved through Task 1.8K (2026-12-13): discovery and classification, adaptive
+two-tone card library, persistent favorites, search, availability filter, sorting, manual add and
+hide, the platform registry (Android only), native Android launching with typed failure feedback,
+and a long-press management sheet with favorite, app info, hide confirmation and
+system-confirmed uninstall. Collections, launch history, and external platform libraries stay
+deferred.
 
 ### Scope
 
-- Installed game library with artwork/icon and name in the full library.
-- Favorites, collections, sort, search, filter.
-- Launch game; open store page; open app info.
-- Remove from the ARVEX library without uninstalling, where possible.
-- Game management: uninstall via system confirmation, storage usage where exposed.
-- Track launches initiated by ARVEX for Recently Played.
+- Installed game library with artwork and name.
+- Favorites, sort, search, filter.
+- Launch, app info, hide, system uninstall.
+- Favorites and hidden decisions persist locally and independently.
+- Portal sources join the same library when their integration exists.
+- Game tracking records ARVEX-initiated launches for Recently Played.
 
-### Game classification (proposed)
+### Rules
 
-- Start with `ApplicationInfo.category == CATEGORY_GAME` where available.
-- Include launcher activities with game-like intent filters only when the classification is
-  explainable.
-- Allow the user to add or remove a title from the ARVEX library.
-- Never claim the library is complete; package visibility may hide apps.
-- Do not use `QUERY_ALL_PACKAGES` by default.
-
-### Acceptance criteria (proposed)
-
-- Discovery respects package visibility; empty/partial results are explained.
-- Launch failures surface an actionable message.
-- Favorites/collections persist locally across restart.
+- Package visibility is respected; empty and partial results are explained.
+- A launch failure shows a localized message that names the real cause. A dispatched intent is
+  never reported as confirmed gameplay.
+- Duplicate launches are prevented with an in-flight guard and a short window after dispatch,
+  measured with a monotonic clock.
+- The favorite control and the long press never launch a game.
 - No silent uninstall or data deletion.
-- Sorting is stable and remembered.
-- Icon fallback is used when artwork is missing.
-- Recently Played records only launches ARVEX initiates, until Usage Access is separately
-  approved.
+- Hide is not uninstall. It is confirmed, explains the difference, and is reversible through Add
+  games.
+- Uninstall uses the system confirmation. The app never removes a package itself.
+- `REQUEST_DELETE_PACKAGES` is declared so the system installer can show its confirmation. It is a
+  normal install-time permission: no runtime prompt, no silent delete, and Android still owns the
+  dialog and the result.
+- Sorting is stable and remembered while the screen stays in the back stack.
+
+### Acceptance criteria
+
+- Search, filter, sort, selected platform, and grid scroll survive a launch and return.
+- Favorite and unrelated library overrides survive hide, add, and uninstall of another package.
+- The management sheet works in portrait, landscape, adaptive widths, and large fonts.
+- Every management action is reachable and has a 48 dp target.
+- The sheet shows real title, platform, and availability.
+- Known limitation: filter and scroll persistence were not separately observed on a physical device;
+  they are covered by retained state and instrumented tests. Search and sort persistence were
+  observed after a real launch.
 
 ### Dependencies
 
 `PackageManager`/`LauncherApps`, narrow `<queries>`, local persistence, lifecycle-aware list state.
 
-## 3. Performance Center
+## 3. Game activity tracking
 
-**Status:** V1 mandatory. Foreground-first; metrics are capability-dependent.
-
-### Scope
-
-- Verified memory usage (available/used), battery level/charging/temperature where exposed, and
-  storage.
-- CPU usage only where a documented, verified source is readable; mark it unavailable otherwise.
-- Thermal status via `PowerManager` where available; present it as a status, not a temperature.
-- Temperature and FPS only where a documented API exists; otherwise unavailable.
-- Foreground sampling while the relevant ARVEX screen is visible.
-- Per-metric availability: Available / Permission required / Unsupported / Temporarily unavailable,
-  each with a reason.
-- Modes that affect ARVEX's own behavior only (sampling frequency, overlay refresh).
-
-### Acceptance criteria (proposed)
-
-- Every metric displays value, unit, sample time, and source; unavailable metrics show a reason.
-- Sampling stops when the screen is not visible. No background monitoring by default.
-- No claim of CPU/GPU clock control, device cooling, or system-wide optimization.
-- No fabricated CPU/GPU temperatures or FPS.
-- Thermal status is not shown as °C.
-- Graph axes, labels, and sample times are real; no simulated waveform.
-- CPU/FPS are treated as optional and likely unavailable on many devices.
-
-### Dependencies
-
-Per-metric capability detection, foreground lifecycle, optional foreground service only if
-background monitoring is separately approved, battery-impact review.
-
-## 4. Gaming Bar
-
-**Status:** V1 mandatory. In-app panel is the baseline; overlay and capture require permission.
+**Status:** Approved planned; the next implementation task. Not started.
 
 ### Scope
 
-- **In-app gaming panel** available inside ARVEX without `SYSTEM_ALERT_WINDOW`.
-- Optional floating overlay with permission education and request (`SYSTEM_ALERT_WINDOW`).
-- Draggable bar with configurable actions: screenshot, record, performance, quick tools.
-- Screenshot and screen recording via per-session `MediaProjection` consent and a foreground
-  service with a visible notification and stop action.
-- Open Game Space/Performance Center/Settings from the bar.
-- Persist position and action configuration (DataStore).
-- Handle permission revocation and device incompatibility without crashing.
-- Defer audio recording.
-- No persistent background operation by default.
+- Record launches that ARVEX initiates, with the package, platform, typed outcome, and a monotonic
+  dispatch time.
+- Provide Recently Played data to Home and Game Space.
+- Keep history local and bounded; no upload.
+- Usage Access is an optional separate source, never required for the basic feature.
 
-### Acceptance criteria (proposed)
+### Rules
 
-- The in-app panel works with no overlay permission.
-- A floating bar cannot appear before explicit overlay permission.
-- Capture shows a persistent notification and a stop action; recording ends on consent revoke.
-- Capture never starts without a fresh user consent flow.
-- The bar is dismissible and does not block critical system UI.
-- Permission revocation while running is handled without crash.
-- Secure/DRM content (`FLAG_SECURE`) may appear blank in captures; explain this limitation.
-- Overlay input can conflict with games; allow disabling and document the behavior.
-- No audio capture in V1.
-- No persistent background service by default.
+- A dispatched intent is not proof of gameplay: do not report playtime, session length, or FPS
+  without a verified source.
+- Failed launches are not added to Recently Played.
+- History is separate from the library and favorite stores.
+- No background tracking.
 
-### Dependencies
+### Acceptance criteria
 
-Optional overlay permission, `MediaProjection`, foreground-service types and notification
-permission, MediaStore/SAF, DataStore.
+- A real launch updates Recently Played.
+- A failed launch does not.
+- The history survives restart, stays local, and respects its bound.
+- Declining Usage Access does not disable ARVEX-initiated tracking.
 
-## 5. Portal
+## 4. Onboarding and permission management
 
-**Status:** Approved destination; V1 depth proposed/deferred.
+**Status:** Approved planned. Not started.
+
+### Stage A — Welcome
+
+- ARVEX introduction and a short explanation of the core features.
+- No mandatory account for local gaming.
+
+### Stage B — Permission setup
+
+| Option | Purpose | If declined |
+| --- | --- | --- |
+| Usage Access | Supported game detection and activity tracking | Only ARVEX-initiated launches are tracked |
+| Display over other apps | Floating Game Bar | The in-app Game Bar still works |
+| Notifications | Service controls and session notifications | No notification shortcuts; services still run while open |
+| Shizuku (advanced) | Optional privileged capabilities | Advanced tools stay unavailable; ARVEX still works |
+| Battery optimization exemption | Only where a justified feature needs it | That feature may stop when the system restricts it |
+
+- Every option is skippable.
+- Each option explains why it is needed and what becomes unavailable.
+- Status is re-checked when the user returns from system settings.
+- Package visibility is a manifest configuration, not a runtime permission and not a normal
+  onboarding step.
+- No microphone, camera, screen capture, or broad storage access during onboarding.
+- Additional access is requested later, in context, when its feature is activated.
+
+### Stage C — Device preparation
+
+- Detect supported device capabilities.
+- Discover installed games.
+- Initialize local preferences.
+- Open Home.
+
+### Acceptance criteria
+
+- No stage blocks the user from reaching Home.
+- Denied permissions never crash the app or show a fake feature.
+- Granting a permission after onboarding enables its feature without a reinstall.
+
+## 5. Privileged access (Shizuku)
+
+**Status:** Approved planned for a dedicated task. Not started.
 
 ### Scope
 
-- Detect installed emulators and streaming clients.
-- Launch supported emulator/platform; explain setup when missing.
-- PC remote play/streaming where a supported installed client exists.
-- Steam and PC sources only through supported installed clients.
-- Linux/desktop environments only through user-installed apps or VMs where hardware/vendor
-  supports them.
-- Show Available / Setup required / Unsupported with a reason.
+- Shared Privileged Access Manager for Performance Center, Game Bar, and advanced tools.
+- Shizuku is optional. ARVEX works without it and without root.
+- Detect service availability and authorization.
+- Handle denial, revocation, and service disconnection.
+- Expose only supported capabilities through shared contracts.
+- Require explicit approval before changing a system setting.
+- Preserve original settings and restore them where possible.
 
-### Acceptance criteria (proposed)
+### Rules
 
-- Each source shows availability and a reason; no mystery disabled buttons.
-- No bundled copyrighted BIOS, ROMs, proprietary emulator cores, Steam SDK/runtime, Linux, or PC
-  infrastructure.
-- No claim that PC/Linux features work on unsupported hardware.
-- Intents/packages are validated; failed launches show an actionable message.
-- Package visibility limits are explained.
+- Never claim unrestricted system access.
+- Never change a system setting silently.
+- A capability that is not verified on the device is reported as unsupported.
 
-### Deferred
+## 6. Performance Center
 
-Built-in streaming host, bundled emulator cores/BIOS/ROMs, kernel-level features, and a universal
-supported-integration list.
+**Status:** Approved planned (V1 mandatory). Foreground-first; metrics are capability-dependent.
 
-## 6. Store
+### Scope
 
-**Status:** Approved destination. Initial scope is catalog + wishlist; commerce is blocked on
-commercial, legal, provider, and platform-policy decisions.
+- CPU and GPU information where a documented source exists, with supported monitoring only.
+- RAM usage, storage, battery, and thermal status.
+- Device specifications.
+- FPS monitoring only where technically supported.
+- Supported performance controls that affect ARVEX behavior.
+- Optional advanced capabilities through the Privileged Access Manager.
+- Per-metric availability: Available / Permission required / Unsupported / Temporarily
+  unavailable, each with a reason.
 
-### Initial scope (Approved)
+### Acceptance criteria
 
-- Catalog browsing.
-- Product categories.
-- Verifiable offer information.
-- Local wishlist.
+- Every metric shows value, unit, sample time, and source; unavailable metrics show a reason.
+- Measured, estimated, and unavailable values are clearly distinguished.
+- Sampling stops when the screen is not visible.
+- No fabricated metric, graph, or improvement claim.
+- Thermal status is not presented as °C unless a real temperature source exists.
+- No claim of CPU/GPU clock control or system-wide optimization.
+
+## 7. Game Bar and overlay compatibility
+
+**Status:** Approved planned (V1 mandatory).
+
+### Scope
+
+- In-game floating overlay, performance statistics, session information, and quick tools.
+- Automatic activation for supported games, with customizable activation.
+- Floating handle, notification shortcut, and Quick Settings shortcut where supported.
+- Other activation methods only where technically supported.
+
+### Compatibility Manager
+
+- Detect known gaming services where possible: Nothing Game Mode, Samsung Game Booster, Xiaomi
+  Game Turbo, Google Play Games overlays, and other OEM services.
+- Give device-specific setup guidance.
+- Prefer disabling a conflicting overlay rather than a whole gaming service.
+- Never disable an OEM gaming service automatically.
+- Optional Shizuku management only on verified compatible devices, with explicit confirmation and
+  restoration.
+- Do not interfere with thermal management or manufacturer performance services.
+
+### Rules
+
+- Android has no universal default Game Bar role. Do not claim ARVEX replaces system overlays
+  universally.
+- A floating overlay never appears without explicit permission.
+- Capture needs per-session consent, a foreground service, a visible notification, and a stop
+  action.
+- Handle permission revocation and secure content without crashing.
+
+## 8. Feature availability system
+
+**Status:** Approved planned. Not started.
+
+### States
+
+Available, Install required, Setup required, Experimental, Unsupported, Coming soon.
+
+### Rules
+
+- One model is shared by Portal, Tools, Store, and Module Manager.
+- Availability reflects real implementation, permission state, installed modules, and device
+  capabilities.
+- Do not register fake platforms.
+- Do not expose a nonfunctional action as available.
+- “Coming soon” is not a substitute for an implementation plan; it is used only for declared later
+  features such as Cloud Gaming.
+
+## 9. Module Manager
+
+**Status:** Approved planned. Not started.
+
+- Installs, updates, and removes optional modules.
+- Built-in features (Performance Center, Game Bar) do not require a module.
+- Optional modules: ARVEX Connect, ARVEX Studio.
+- A module shows its availability, size, permissions, and purpose before installation.
+- Removing a module removes only that module's data, with confirmation.
+
+## 10. Portal
+
+**Status:** Approved planned; a primary product highlight and a major release target.
+
+### Planned integrations
+
+- Native PC gaming compatibility (feasibility research).
+- Steam (feasibility research, licensing and authentication dependent).
+- Epic Games (feasibility research, licensing and authentication dependent).
+- Emulators (discovery and launch through front-end intents).
+- Cloud Gaming (Coming soon only; no server infrastructure is built).
+
+### Scope
+
+- Device compatibility detection.
+- Optional module installation.
+- Installed emulator discovery.
+- Game importing and management.
+- Supported account integrations.
+- Platform-specific launching through the shared launcher contract.
+- Unified Game Space and Recently Played integration.
+- Controller and peripheral compatibility guidance.
+
+### Rules
+
+- Evaluate DroidDeck and other suitable open-source projects before building a complex gaming
+  environment from scratch; check the licence.
+- No bundled emulator cores, BIOS, ROMs, Steam runtime, Linux, or PC infrastructure.
+- Do not represent an unavailable integration as working.
+- Show availability and a reason for every source.
+- Package and intent data are validated.
+
+## 11. Devices and peripherals
+
+**Status:** Approved planned. Not started.
+
+- Controller, keyboard, and mouse inventory.
+- Connection guidance and capability reporting.
+- No claim of universal controller support.
+
+## 12. Store
+
+**Status:** Approved destination. Initial scope is catalog plus local wishlist. Commerce is blocked
+on commercial, legal, provider, and policy decisions.
+
+### Initial scope
+
+- Catalog browsing, product categories, verifiable offer information, local wishlist.
 
 ### Deferred (blocked)
 
-- Checkout.
-- Orders and transaction history.
-- Gift-card redemption or sales.
-- In-game top-ups.
-- Game purchases.
-- DLC and expansions.
-- Subscriptions.
+- Checkout, orders and transaction history, gift cards, top-ups, purchases, DLC, subscriptions.
 
-### Acceptance criteria (proposed)
+### Rules
 
-- Do not represent an item as purchasable when no verified purchase route exists.
-- Prices, taxes, availability, and offers come from an authoritative source; never hardcoded or
-  fabricated.
+- Do not show an item as purchasable without a verified purchase route.
+- Prices, taxes, availability, and offers come from an authoritative source.
 - No dark patterns: no pre-checked subscriptions, fake urgency, or hidden fees.
 - Payment data is never stored by ARVEX.
-- Wishlist works locally and survives restart.
-- No local "orders" or purchase history without a verified provider and transaction record.
-- Regional availability and refund policy are explicit when commerce is introduced.
 
-### Blocked
+## 13. Tools dashboard
 
-Commerce provider, Google Play billing applicability, publisher/partner agreements, account model,
-regional catalog, tax handling, refunds, and legal review.
-
-## 7. Tools
-
-**Status:** Approved destination. Individual tools proposed unless marked V1 mandatory.
+**Status:** Approved planned.
 
 | Tool | Purpose | Status |
 | --- | --- | --- |
-| Device Hub | Device info, sensors, controllers, storage | Proposed |
-| Performance Center | Verified metrics and ARVEX-local modes | V1 mandatory |
-| Gaming Bar | In-app panel; optional floating overlay | V1 mandatory |
-| Connect | Link to PC/companion where supported | Proposed / unverified |
-| Studio | Capture organization/editing | Proposed; depth deferred |
-| Gaming Utilities | Small utilities (network info, refresh rate, etc.) | Proposed |
-| System & Environment Management | Permission/setting shortcuts, capability report | Proposed; must respect sandbox |
+| Performance Center | Verified metrics and ARVEX-local modes | Built-in, planned |
+| Game Bar | In-app panel; optional floating overlay | Built-in, planned |
+| Devices | Controllers, keyboard, and mouse | Planned |
+| Module Manager | Install and manage optional modules | Planned |
+| ARVEX Connect | Link to a PC or companion where supported | Optional module, feasibility research |
+| ARVEX Studio | Capture organization and editing | Optional module, scope deferred |
 
-### Acceptance criteria (proposed)
+- Network monitoring and other advanced utilities can be evaluated later.
+- Each tool states its required permissions before entry.
+- System settings open through documented intents; no silent changes.
+- Unsupported capabilities show an explanation, not a disabled mystery button.
 
-- Tools are grouped, and each states required permissions before entry.
-- System settings are opened via documented intents; no silent changes.
-- Unsupported device capabilities show an explanation, not a disabled mystery button.
-- Connect/Studio/System & Environment Management are not presented as complete until their scope
-  is approved and verified.
+## 14. Cross-cutting requirements
 
-## 8. Cross-cutting requirements
-
-- **Accessibility:** content descriptions for icon-only tiles, 48 dp targets, font scale, landscape,
-  controller focus, reduced motion.
+- **Accessibility:** content descriptions for icon-only tiles, 48 dp targets, font scale,
+  landscape, controller focus, reduced motion.
 - **Performance:** no main-thread I/O, lazy lists, lifecycle-aware sampling, foreground-first
   defaults.
-- **Privacy:** minimal permissions, no analytics/telemetry upload without explicit approval,
+- **Privacy:** minimal permissions, no analytics or telemetry upload without explicit approval,
   Usage Access only after a separate decision, and clear capture consent.
-- **Permissions:** request in context with rationale and a denial path; re-check on resume.
+- **Permissions:** request in context with a rationale and a denial path; re-check on resume.
 - **Reliability:** process death, permission revocation, offline states, and failed intents.
 - **Localization:** user-facing strings in `strings.xml`; no hardcoded user-facing text.
 - **Honesty:** unavailable metrics, unsupported integrations, and deferred commerce are explained,

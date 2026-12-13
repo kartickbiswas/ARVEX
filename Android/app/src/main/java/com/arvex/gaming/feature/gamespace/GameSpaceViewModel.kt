@@ -10,6 +10,9 @@ import com.arvex.gaming.core.domain.GameCandidateResult
 import com.arvex.gaming.core.domain.GameCandidateSource
 import com.arvex.gaming.core.domain.GameDiscoveryFailure
 import com.arvex.gaming.core.domain.GameFavoritesRepository
+import com.arvex.gaming.core.domain.GameLaunchOutcome
+import com.arvex.gaming.core.domain.GameLaunchTarget
+import com.arvex.gaming.core.domain.GameLauncher
 import com.arvex.gaming.core.domain.GameLibraryRepository
 import com.arvex.gaming.core.domain.GameLibraryState
 import com.arvex.gaming.core.domain.GamePlatformRegistry
@@ -54,6 +57,8 @@ import kotlinx.coroutines.launch
  * @param candidateSource lists installed apps that can still be added.
  * @param favoritesRepository persists favorites independently of library membership.
  * @param platformRegistry the observable set of configured platforms.
+ * @param launcher platform-aware launcher; the ViewModel never touches Android APIs.
+ * @param clock monotonic milliseconds, injectable so launch de-duplication is testable.
  */
 class GameSpaceViewModel(
     private val libraryRepository: GameLibraryRepository,
@@ -61,6 +66,8 @@ class GameSpaceViewModel(
     private val candidateSource: GameCandidateSource,
     private val favoritesRepository: GameFavoritesRepository,
     private val platformRegistry: GamePlatformRegistry,
+    private val launcher: GameLauncher,
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : ViewModel() {
 
     private val controls = MutableStateFlow(GameSpaceControls())
@@ -125,6 +132,17 @@ class GameSpaceViewModel(
 
     private val _candidates = MutableStateFlow<GameCandidatesUiState>(GameCandidatesUiState.Closed)
 
+    private val _managementGame = MutableStateFlow<Game?>(null)
+
+    /** The game whose management sheet is open, or `null` when it is closed. */
+    val managementGame: StateFlow<Game?> = _managementGame.asStateFlow()
+
+    /** The current request, so a second tap cannot start a second activity. */
+    private var launchJob: Job? = null
+
+    /** Last time Android accepted a launch; the short window absorbs double taps. */
+    private var lastDispatchedAtMillis: Long? = null
+
     /** State of the add-game picker; [GameCandidatesUiState.Closed] while no dialog is open. */
     val candidates: StateFlow<GameCandidatesUiState> = _candidates.asStateFlow()
 
@@ -161,6 +179,64 @@ class GameSpaceViewModel(
         controls.update { it.copy(platformId = platformId) }
     }
 
+    /** Opens the management sheet for [game]. Long press is the only entry point. */
+    fun onGameLongPress(game: Game) {
+        _managementGame.value = game
+    }
+
+    /** Closes the management sheet without changing anything. */
+    fun dismissManagement() {
+        _managementGame.value = null
+    }
+
+    /**
+     * Launches [game] on the selected platform.
+     *
+     * Repeated requests are dropped while one is running and for a short window after Android
+     * accepted a launch, so a double tap cannot open two activities. The model is only a hint: the
+     * launcher resolves the package again and reports what really happened.
+     */
+    fun launch(game: Game) {
+        if (launchJob?.isActive == true) return
+        val now = clock()
+        val last = lastDispatchedAtMillis
+        if (last != null && now - last < LAUNCH_DUPLICATE_WINDOW_MILLIS) return
+
+        val platformId = controls.value.platformId
+        message.value = null
+        launchJob = viewModelScope.launch {
+            val outcome = try {
+                launcher.launch(
+                    platformId = platformId,
+                    target = GameLaunchTarget.from(game.packageName, game.launchComponent),
+                )
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                GameLaunchOutcome.Failed
+            }
+
+            if (outcome == GameLaunchOutcome.Dispatched) {
+                lastDispatchedAtMillis = clock()
+            } else {
+                // A dispatched intent is not proof of gameplay, so success stays silent.
+                outcome.toMessageKind()?.let { kind ->
+                    message.value = GameSpaceMessage(kind = kind, gameName = game.displayName)
+                }
+            }
+        }
+    }
+
+    /** Android could not open the app-details page for the game. */
+    fun onAppInfoUnavailable() {
+        message.value = GameSpaceMessage(GameSpaceMessageKind.AppInfoUnavailable)
+    }
+
+    /** Android could not start the uninstall flow for the game. */
+    fun onUninstallUnavailable() {
+        message.value = GameSpaceMessage(GameSpaceMessageKind.UninstallUnavailable)
+    }
+
     /** Toggles one game's favorite by its stable package identity. */
     fun onToggleFavorite(game: Game) {
         viewModelScope.launch {
@@ -193,6 +269,8 @@ class GameSpaceViewModel(
         viewModelScope.launch {
             try {
                 overridesRepository.hide(game.packageName)
+                // The card leaves the grid, so its sheet must not stay open on stale data.
+                _managementGame.value = null
                 message.value = GameSpaceMessage(
                     kind = GameSpaceMessageKind.GameHidden,
                     gameName = game.displayName,
@@ -317,6 +395,9 @@ class GameSpaceViewModel(
         /** Keeps the last state across a short screen transition without a new scan. */
         private const val STOP_TIMEOUT_MILLIS = 5_000L
 
+        /** Window after a dispatched launch in which another launch request is ignored. */
+        private const val LAUNCH_DUPLICATE_WINDOW_MILLIS = 1_000L
+
         /** Factory for the application container; the screen never builds dependencies itself. */
         fun factory(
             libraryRepository: GameLibraryRepository,
@@ -324,6 +405,7 @@ class GameSpaceViewModel(
             candidateSource: GameCandidateSource,
             favoritesRepository: GameFavoritesRepository,
             platformRegistry: GamePlatformRegistry,
+            launcher: GameLauncher,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 GameSpaceViewModel(
@@ -332,6 +414,7 @@ class GameSpaceViewModel(
                     candidateSource = candidateSource,
                     favoritesRepository = favoritesRepository,
                     platformRegistry = platformRegistry,
+                    launcher = launcher,
                 )
             }
         }

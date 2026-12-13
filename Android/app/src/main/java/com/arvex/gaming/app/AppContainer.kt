@@ -3,6 +3,7 @@ package com.arvex.gaming.app
 import android.content.Context
 import com.arvex.gaming.core.data.game.AndroidGameCandidateSource
 import com.arvex.gaming.core.data.game.AndroidGameIconProvider
+import com.arvex.gaming.core.data.game.AndroidGameLauncher
 import com.arvex.gaming.core.data.game.AndroidInstalledGameDiscovery
 import com.arvex.gaming.core.data.game.DataStoreUserGameOverridesRepository
 import com.arvex.gaming.core.data.game.DataStoreGameFavoritesRepository
@@ -14,7 +15,9 @@ import com.arvex.gaming.core.data.game.gameFavoritesDataStore
 import com.arvex.gaming.core.data.platform.AndroidPlatformIntegration
 import com.arvex.gaming.core.data.platform.DefaultGamePlatformRegistry
 import com.arvex.gaming.core.domain.GameCandidateSource
+import com.arvex.gaming.core.domain.DefaultGameLauncher
 import com.arvex.gaming.core.domain.GameFavoritesRepository
+import com.arvex.gaming.core.domain.GameLauncher
 import com.arvex.gaming.core.domain.GameLibraryRepository
 import com.arvex.gaming.core.domain.GamePlatformRegistry
 import com.arvex.gaming.core.domain.InstalledGameDiscovery
@@ -76,6 +79,16 @@ class AppContainer(context: Context) {
 
     /** Bounded launcher-icon cache. Icons are read off the main thread, never stored in a game. */
     val gameIcons: GameIconProvider = AndroidGameIconProvider(appContext)
+
+    /**
+     * Platform-aware game launching.
+     *
+     * Only Android is registered today. A future Portal integration adds its own
+     * `PlatformGameLauncher` here and becomes launchable without changing Game Space.
+     */
+    val gameLauncher: GameLauncher = DefaultGameLauncher(
+        launchers = listOf(AndroidGameLauncher(appContext)),
+    )
 
     /**
      * Observable platform registry for Game Space.

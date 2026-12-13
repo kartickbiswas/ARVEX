@@ -2,7 +2,9 @@ package com.arvex.gaming.feature.gamespace
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -144,6 +147,9 @@ private val CARD_TITLE_MIN_HEIGHT = 56.dp
  * horizontally scrollable platform selector showing only configured platforms, a rounded search
  * field with an independent filter action, an adaptive portrait grid and a pinned sort row.
  *
+ * Single tap launches a game and long press opens its management sheet. Both are card actions;
+ * the favorite control is a sibling overlay, so it never launches or opens the sheet.
+ *
  * @param iconProvider optional; `null` renders the approved fallback artwork, which keeps the screen
  *   testable without `PackageManager`.
  */
@@ -165,6 +171,13 @@ fun GameSpaceScreen(
     onAddGame: (GameCandidate) -> Unit = {},
     onDismissAddGames: () -> Unit = {},
     iconProvider: GameIconProvider? = null,
+    managementGame: Game? = null,
+    onLaunch: (Game) -> Unit = {},
+    onOpenManagement: (Game) -> Unit = {},
+    onDismissManagement: () -> Unit = {},
+    onRequestAppInfo: (Game) -> Unit = {},
+    onRequestUninstall: (Game) -> Unit = {},
+    onHide: (Game) -> Unit = {},
     widthClass: ArvexWidthClass = currentArvexWidthClass(),
 ) {
     val horizontalPadding = when (widthClass) {
@@ -173,6 +186,7 @@ fun GameSpaceScreen(
         ArvexWidthClass.Expanded -> ArvexSpacing.screenExpanded
     }
     var isFilterSheetVisible by remember { mutableStateOf(false) }
+    var isHideDialogVisible by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val isAndroidSelected = state.selectedPlatformId == PlatformId.Android
 
@@ -368,6 +382,8 @@ fun GameSpaceScreen(
                                     },
                                     iconProvider = iconProvider,
                                     onToggleFavorite = { onToggleFavorite(game) },
+                                    onClick = { onLaunch(game) },
+                                    onLongClick = { onOpenManagement(game) },
                                 )
                             }
                         }
@@ -410,6 +426,40 @@ fun GameSpaceScreen(
             onRetry = onOpenAddGames,
             onDismiss = onDismissAddGames,
         )
+    }
+
+    managementGame?.let { game ->
+        GameSpaceManagementSheet(
+            game = game,
+            isFavorite = when (val favoriteState = state.favoriteState) {
+                GameSpaceFavoritesUiState.Loading,
+                GameSpaceFavoritesUiState.Failed -> false
+                is GameSpaceFavoritesUiState.Available ->
+                    game.packageName in favoriteState.packages
+            },
+            platformLabel = stringResource(platformLabelRes(state.selectedPlatformId)),
+            iconProvider = iconProvider,
+            onDismiss = {
+                isHideDialogVisible = false
+                onDismissManagement()
+            },
+            onLaunch = { onLaunch(game) },
+            onToggleFavorite = { onToggleFavorite(game) },
+            onAppInfo = { onRequestAppInfo(game) },
+            onHide = { isHideDialogVisible = true },
+            onUninstall = { onRequestUninstall(game) },
+        )
+
+        if (isHideDialogVisible) {
+            GameSpaceHideDialog(
+                game = game,
+                onConfirm = {
+                    isHideDialogVisible = false
+                    onHide(game)
+                },
+                onDismiss = { isHideDialogVisible = false },
+            )
+        }
     }
 }
 
@@ -888,6 +938,7 @@ internal fun rememberGameArtwork(
  * ovals. The favorite control keeps a 48 dp touch target around its 32 dp badge. The favorite
  * control is a sibling overlay, so it never triggers a card action.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun GameSpaceGameCard(
     game: Game,
@@ -896,6 +947,8 @@ internal fun GameSpaceGameCard(
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
     iconProvider: GameIconProvider? = null,
+    onClick: () -> Unit = {},
+    onLongClick: () -> Unit = {},
 ) {
     val artwork = rememberGameArtwork(iconProvider, game.packageName)
 
@@ -904,6 +957,13 @@ internal fun GameSpaceGameCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(ArvexSpacing.medium))
             .testTag(gameSpaceCardTestTag(game.packageName))
+            .combinedClickable(
+                onClickLabel = stringResource(R.string.gamespace_manage_launch),
+                onLongClickLabel = stringResource(R.string.gamespace_card_long_press),
+                role = Role.Button,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
             .semantics { contentDescription = game.displayName },
     ) {
         BoxWithConstraints(
@@ -1220,20 +1280,47 @@ private fun GameSpaceMessageBar(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val name = message.gameName.orEmpty()
     val text = when (message.kind) {
         GameSpaceMessageKind.GameAdded ->
-            stringResource(R.string.gamespace_message_added, message.gameName.orEmpty())
+            stringResource(R.string.gamespace_message_added, name)
 
         GameSpaceMessageKind.GameHidden ->
-            stringResource(R.string.gamespace_message_hidden, message.gameName.orEmpty())
+            stringResource(R.string.gamespace_message_hidden, name)
 
         GameSpaceMessageKind.ActionFailed ->
             stringResource(R.string.gamespace_message_failed)
+
+        // Launch failures name the real reason and never claim that the game started.
+        GameSpaceMessageKind.LaunchNotInstalled ->
+            stringResource(R.string.gamespace_launch_not_installed, name)
+
+        GameSpaceMessageKind.LaunchDisabled ->
+            stringResource(R.string.gamespace_launch_disabled, name)
+
+        GameSpaceMessageKind.LaunchTargetMissing ->
+            stringResource(R.string.gamespace_launch_target_missing, name)
+
+        GameSpaceMessageKind.LaunchUnsupportedPlatform ->
+            stringResource(R.string.gamespace_launch_unsupported_platform)
+
+        GameSpaceMessageKind.LaunchRestricted ->
+            stringResource(R.string.gamespace_launch_restricted, name)
+
+        GameSpaceMessageKind.LaunchFailed ->
+            stringResource(R.string.gamespace_launch_failed, name)
+
+        GameSpaceMessageKind.AppInfoUnavailable ->
+            stringResource(R.string.gamespace_app_info_unavailable)
+
+        GameSpaceMessageKind.UninstallUnavailable ->
+            stringResource(R.string.gamespace_uninstall_unavailable)
     }
-    val tint = if (message.kind == GameSpaceMessageKind.ActionFailed) {
-        ArvexColors.error
-    } else {
-        ArvexColors.onBackground
+    val tint = when (message.kind) {
+        GameSpaceMessageKind.GameAdded,
+        GameSpaceMessageKind.GameHidden -> ArvexColors.onBackground
+
+        else -> ArvexColors.error
     }
 
     Surface(

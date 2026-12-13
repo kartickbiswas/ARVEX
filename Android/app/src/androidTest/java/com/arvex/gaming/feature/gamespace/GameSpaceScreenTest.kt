@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -16,12 +17,16 @@ import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.arvex.gaming.core.data.game.GameIconProvider
@@ -799,6 +804,196 @@ class GameSpaceScreenTest {
         composeRule.onNodeWithTag(GameSpaceSortControlTestTag).assertIsDisplayed()
     }
 
+    // --- launching and management ----------------------------------------------------------
+
+    @Test
+    fun a_single_tap_launches_without_opening_a_dialog() {
+        var launched: Game? = null
+        render(loaded(amongUs), onLaunch = { launched = it })
+
+        composeRule.onNodeWithTag(gameSpaceCardTestTag(amongUs.packageName)).performClick()
+
+        assertEquals(amongUs, launched)
+        // One tap must never stop the user with a second confirmation or the sheet.
+        composeRule.onNodeWithTag(GameSpaceManagementSheetTestTag).assertDoesNotExist()
+        composeRule.onNodeWithTag(GameSpaceHideDialogTestTag).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_long_press_opens_management_instead_of_launching() {
+        var launched: Game? = null
+        var managed: Game? = null
+        render(loaded(amongUs), onLaunch = { launched = it }, onOpenManagement = { managed = it })
+
+        composeRule.onNodeWithTag(gameSpaceCardTestTag(amongUs.packageName))
+            .performTouchInput { longClick() }
+
+        assertEquals(amongUs, managed)
+        assertEquals(null, launched)
+    }
+
+    @Test
+    fun the_favorite_control_neither_launches_nor_opens_management() {
+        var launched: Game? = null
+        var managed: Game? = null
+        var favorited: Game? = null
+        render(
+            loaded(amongUs).copy(favoriteState = GameSpaceFavoritesUiState.Available(emptySet())),
+            onLaunch = { launched = it },
+            onOpenManagement = { managed = it },
+            onToggleFavorite = { favorited = it },
+        )
+
+        composeRule.onNodeWithContentDescription("Add Among Us to favorites").performClick()
+
+        assertEquals(amongUs, favorited)
+        assertEquals(null, launched)
+        assertEquals(null, managed)
+    }
+
+    @Test
+    fun the_management_sheet_lists_every_action_in_the_approved_order() {
+        render(
+            loaded(amongUs).copy(favoriteState = GameSpaceFavoritesUiState.Available(emptySet())),
+            managementGame = amongUs,
+        )
+
+        // The card title and the sheet title both name the game; the sheet is the second node.
+        composeRule.onAllNodesWithText("Among Us").assertCountEquals(2)
+        composeRule.onNodeWithText("Android · Ready to launch").assertExists()
+
+        val order = listOf(
+            GameSpaceManageLaunchTestTag,
+            GameSpaceManageFavoriteTestTag,
+            GameSpaceManageAppInfoTestTag,
+            GameSpaceManageHideTestTag,
+            GameSpaceManageUninstallTestTag,
+        ).map { tag ->
+            tag to composeRule.onNodeWithTag(tag).assertIsDisplayed()
+                .fetchSemanticsNode().boundsInRoot.top
+        }
+
+        assertEquals(order.map { it.first }, order.sortedBy { it.second }.map { it.first })
+    }
+
+    @Test
+    fun each_management_action_reports_its_own_callback() {
+        var launched = 0
+        var favorited = 0
+        var appInfo = 0
+        var hidden = 0
+        var uninstalled = 0
+        render(
+            loaded(amongUs).copy(favoriteState = GameSpaceFavoritesUiState.Available(emptySet())),
+            managementGame = amongUs,
+            onLaunch = { launched++ },
+            onToggleFavorite = { favorited++ },
+            onRequestAppInfo = { appInfo++ },
+            onHide = { hidden++ },
+            onRequestUninstall = { uninstalled++ },
+        )
+
+        composeRule.onNodeWithTag(GameSpaceManageFavoriteTestTag).performClick()
+        composeRule.onNodeWithTag(GameSpaceManageAppInfoTestTag).performClick()
+        composeRule.onNodeWithTag(GameSpaceManageHideTestTag).performClick()
+        composeRule.onNodeWithText("Cancel").performClick()
+        composeRule.onNodeWithTag(GameSpaceManageUninstallTestTag).performClick()
+        composeRule.onNodeWithTag(GameSpaceManageLaunchTestTag).performClick()
+
+        assertEquals(1, launched)
+        assertEquals(1, favorited)
+        assertEquals(1, appInfo)
+        assertEquals(0, hidden)
+        assertEquals(1, uninstalled)
+    }
+
+    @Test
+    fun hiding_asks_for_confirmation_and_says_it_is_not_uninstalling() {
+        var hidden: Game? = null
+        render(loaded(amongUs), managementGame = amongUs, onHide = { hidden = it })
+
+        composeRule.onNodeWithTag(GameSpaceManageHideTestTag).performClick()
+
+        composeRule.onNodeWithTag(GameSpaceHideDialogTestTag).assertExists()
+        composeRule.onNodeWithText("Hide Among Us?").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "This removes the game from Game Space but does not uninstall it. " +
+                "You can add it back later with Add games.",
+        ).assertIsDisplayed()
+
+        // Cancelling changes nothing.
+        composeRule.onNodeWithText("Cancel").performClick()
+        assertEquals(null, hidden)
+        composeRule.onNodeWithTag(GameSpaceHideDialogTestTag).assertDoesNotExist()
+
+        composeRule.onNodeWithTag(GameSpaceManageHideTestTag).performClick()
+        composeRule.onNodeWithText("Hide").performClick()
+        assertEquals(amongUs, hidden)
+    }
+
+    @Test
+    fun the_management_sheet_reports_live_unavailability() {
+        val disabled = game("Disabled Game", "com.example.disabled")
+            .copy(availability = GameAvailability.DISABLED)
+        render(loaded(disabled), managementGame = disabled)
+
+        composeRule.onNodeWithText("Android · Disabled on this phone").assertExists()
+        // Launch stays offered: Android may have changed since the last scan.
+        composeRule.onNodeWithTag(GameSpaceManageLaunchTestTag).assertIsDisplayed()
+    }
+
+    @Test
+    fun the_management_sheet_works_in_landscape_with_a_large_font() {
+        var uninstalled = 0
+        render(
+            loaded(amongUs),
+            widthDp = 907,
+            heightDp = 380,
+            baseDensity = 1f,
+            fontScale = 1.5f,
+            managementGame = amongUs,
+            onRequestUninstall = { uninstalled++ },
+        )
+
+        composeRule.onAllNodesWithText("Among Us").assertCountEquals(2)
+        // The action list scrolls, so the last action stays reachable in a short window.
+        composeRule.onNodeWithTag(GameSpaceManageUninstallTestTag).performScrollTo().performClick()
+
+        assertEquals(1, uninstalled)
+    }
+
+    @Test
+    fun dismissing_the_sheet_changes_nothing() {
+        var dismissed = 0
+        var launched = 0
+        var hidden: Game? = null
+        render(
+            loaded(amongUs),
+            managementGame = amongUs,
+            onDismissManagement = { dismissed++ },
+            onLaunch = { launched++ },
+            onHide = { hidden = it },
+        )
+
+        // The scrim that closes the sheet is exposed by Material as "Close sheet". The sheet
+        // finishes its hide animation before it reports dismissal.
+        composeRule.onNodeWithContentDescription("Close sheet").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+
+        assertEquals(1, dismissed)
+        assertEquals(0, launched)
+        assertEquals(null, hidden)
+    }
+
+    @Test
+    fun a_closed_sheet_renders_no_management_actions() {
+        render(loaded(amongUs), managementGame = null)
+
+        composeRule.onNodeWithTag(GameSpaceManagementSheetTestTag).assertDoesNotExist()
+        composeRule.onNodeWithTag(GameSpaceManageLaunchTestTag).assertDoesNotExist()
+    }
+
     // --- helpers ---------------------------------------------------------------------------
 
     private fun render(
@@ -809,6 +1004,7 @@ class GameSpaceScreenTest {
         baseDensity: Float? = null,
         candidates: GameCandidatesUiState = GameCandidatesUiState.Closed,
         iconProvider: GameIconProvider? = null,
+        managementGame: Game? = null,
         onQueryChange: (String) -> Unit = {},
         onClearQuery: () -> Unit = {},
         onSortOrderChange: (GameSortOrder) -> Unit = {},
@@ -820,6 +1016,12 @@ class GameSpaceScreenTest {
         onDismissMessage: () -> Unit = {},
         onAddGame: (GameCandidate) -> Unit = {},
         onToggleFavorite: (Game) -> Unit = {},
+        onLaunch: (Game) -> Unit = {},
+        onOpenManagement: (Game) -> Unit = {},
+        onDismissManagement: () -> Unit = {},
+        onRequestAppInfo: (Game) -> Unit = {},
+        onRequestUninstall: (Game) -> Unit = {},
+        onHide: (Game) -> Unit = {},
     ) {
         composeRule.setContent {
             val density = LocalDensity.current
@@ -843,6 +1045,13 @@ class GameSpaceScreenTest {
                             onDismissMessage = onDismissMessage,
                             onAddGame = onAddGame,
                             onToggleFavorite = onToggleFavorite,
+                            managementGame = managementGame,
+                            onLaunch = onLaunch,
+                            onOpenManagement = onOpenManagement,
+                            onDismissManagement = onDismissManagement,
+                            onRequestAppInfo = onRequestAppInfo,
+                            onRequestUninstall = onRequestUninstall,
+                            onHide = onHide,
                             widthClass = when {
                                 widthDp < 600 -> ArvexWidthClass.Compact
                                 widthDp < 840 -> ArvexWidthClass.Medium
