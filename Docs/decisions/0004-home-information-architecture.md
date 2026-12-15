@@ -1,6 +1,6 @@
 # ADR 0004 — Home Information Architecture
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR 0009 (section list and featured-banner amendment)
 - **Date:** 2026-12-11
 - **Deciders:** ARVEX project owner
 

@@ -5,7 +5,9 @@
 **complete and approved** (2026-12-13). Task 1.8J is committed as
 `feat(gamespace): finalize adaptive library UI and platform registry`; Task 1.8K is committed as
 `feat(gamespace): implement native game launching and management`. Task 2.1 (game activity tracking)
-is **complete and approved** (2026-12-13).
+is **complete and approved** (2026-12-13). Task 2.2, including refinements
+2.2A, 2.2B and 2.2C, is **complete and approved for MVP** (2026-12-15) and is committed as
+`feat(home): implement adaptive gaming dashboard and performance overview`.
 Verified baseline after Task 1.8K: 175 unit tests passed, 155 instrumented tests passed on Nothing
 A069, 0 lint errors, 18 existing lint warnings (the same set as the 1.8J baseline), and a successful
 debug build and installation. Task 2.1 checks: 194 unit tests passed, 172 instrumented tests passed
@@ -25,7 +27,7 @@ compatibility flag is temporary; verification is single-device; and the intermit
 test failure's exact cause remains unconfirmed (pre-existing, file unchanged, passes alone and in
 clean full reruns).
 No delivery dates are committed.
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-15
 
 Phases are ordered by dependency, not by calendar. A phase may overlap the next only when it does
 not create rework. Game Space, Performance Center and Game Bar remain mandatory V1 modules; they
@@ -280,10 +282,9 @@ instrumented tests.
 
 ### Stage 1.7 — Home screen composition
 
-**Status:** Complete. Home shows the approved launcher dashboard with honest empty content; no
-data source, ViewModel, or mock content was added. Task 4.8 restyled Home with a branded header,
-featured fallback banner, and compact honest states. The finalized four-section Home direction in
-the feature specification still needs a Home data task (see Task 2.2).
+**Status:** Complete for Phase 1. Home's structure was later superseded by Task 2.2 and ADR 0009,
+which remove the featured banner and Discover section; no data source, ViewModel, or mock content
+was part of Stage 1.7. Task 4.8 restyled Home with a branded header and compact honest states.
 
 **Objective:** Compose the approved Home structure with honest empty states.
 
@@ -341,7 +342,9 @@ permission before its spike is reviewed.
 
 ## Phase 2 — Game Space, activity, and Home data (V1 mandatory)
 
-Task 1.8K is **complete and approved** (2026-12-13). Task 2.1 is **implemented and under review**.
+Task 1.8K is **complete and approved** (2026-12-13). Task 2.1 is **complete and approved** (2026-12-13).
+
+Task 2.2, including 2.2A, 2.2B and 2.2C, is **complete and approved for MVP** (2026-12-15). Task 2.3 is the next pending task.
 The items below it are **approved planned** unless marked.
 
 ### Task 1.8K — Game launching and management (completed, approved 2026-12-13)
@@ -359,7 +362,7 @@ The items below it are **approved planned** unless marked.
   and sort persistence were observed on the device after a real launch.
 - Tablet evidence remains layout-test only; no emulator exists on this machine.
 
-### Task 2.1 — Game Activity Tracking (implemented, under review)
+### Task 2.1 — Game Activity Tracking (complete and approved, 2026-12-13)
 
 - Room 2.8.5 with two tables (`game_activity`, `game_launch_event`), schema version 1, exported
   schema, no destructive migration.
@@ -376,23 +379,104 @@ The items below it are **approved planned** unless marked.
   best-effort retry on the application scope (process death between dispatch and write can still
   lose one event); the summary's last launch only moves forward under a backward clock jump; and
   `observeVisibleRecent` filters hidden/unavailable games before applying the caller's limit.
-- The exported v1 schema file is part of the intended commit. Future Home/Portal launches must use
-  `AppContainer.gameLauncher`; duplicate prevention stays in `GameSpaceViewModel` only.
-- Gameplay, playtime, sessions, monitoring and Home UI stay out of scope.
+- The exported v1 schema file is part of the intended commit. Home/Portal launches must use
+  `AppContainer.gameLauncher`; duplicate prevention is shared through `GameLaunchCoordinator`.
+- Gameplay, playtime, sessions, monitoring and Home UI stay out of scope for Task 2.1.
 - Known limits: a dispatch is not gameplay; only Android is tracked today; a write failure is
   logged but not shown in the UI.
 
 ### Task 2.2 — Home data integration and UI
 
-- Finalized section order: Recently played, Installed games, Performance overview, Suggested games.
-- Recently played and installed games use clean icon presentation with no nested containers.
-- Suggested games may use richer artwork and information.
-- Profile and settings are reachable from the Home header.
-- No advertisements or promotional sections.
-- The current featured banner and Discover section are replaced only when the new structure is
-  implemented; until then the existing Home stays honest and unchanged.
+**Status:** Complete and approved for MVP (2026-12-15), including refinements 2.2A, 2.2B and 2.2C.
+Verification: 266 unit tests, 198 instrumented tests, 0 lint errors / 18 existing warnings, debug
+build and install on Nothing A069; portrait, landscape and 200% font layouts reviewed.
 
-### Task 2.3 — Onboarding and centralized permission management
+- Finalized section order: Recently played, Installed games, Performance overview, Suggested games.
+  No Discover section and no featured banner (ADR 0009).
+- Recently played shows at most eight visible games, newest first, icon only; tap launches and long
+  press opens management.
+- Installed games show available library games in deterministic name order, icon only, with a View
+  all action that opens Game Space.
+- Suggested games use a small locally bundled catalog of real games with verified package names and
+  official HTTPS destinations; installed and hidden games are excluded and tiles use fallback
+  artwork.
+- Performance overview reads only unprivileged Android values, explains unavailable metrics, and
+  samples only while Home is visible.
+- Home shares the library, history, management sheet and app-wide duplicate-launch coordinator with
+  Game Space.
+- Task 2.2A presentation refinement (complete and approved with Task 2.2): header search glyph removed; profile entry stays
+  an honest unavailable control. Performance is a compact dashboard (memory/battery/storage progress,
+  battery temperature labelled, processor count + architecture, thermal severity strip), Performance
+  Center is a compact non-clickable "Coming soon" row, and suggestions are compact text-first cards.
+  API source names and sample timestamps are not shown on Home cards but remain in the data models.
+- Verified on Nothing A069 (2026-12-14): three launches through ARVEX populate recents newest-first and
+  persist after force-stop/relaunch; long-press management, hide + Add-games restore, View all, and a
+  suggested-game tap opening Chrome to the catalog official URL were exercised. Checks: 241 unit,
+  185 instrumented, 0 lint errors / 19 warnings, debug build and install OK. No LEEAPK.COM text or
+  toast exists in ARVEX code or as an installed package; the earlier toast did not come from ARVEX.
+- No advertisements or promotional sections.
+
+### Task 2.2B — Home design revision (complete and approved for MVP, 2026-12-15)
+
+**Status:** Complete and approved for MVP (2026-12-15) with Task 2.2. ADR 0010 records the implementation.
+Checks: 259 unit tests, 188 instrumented tests, 0 lint errors / 18 warnings, debug build and install on
+Nothing A069. Screenshots: `UI review screenshots excluded from public history/`.
+
+- Approved Home order: header, featured banner, Recently Played, Installed Games, Performance
+  Overview, Suggested Games. ADR 0010 supersedes the four-section list and the no-banner decision in
+  ADR 0009; the canonical rules and this roadmap now agree.
+- Featured banner: bundled local editorial catalog, manual swipe only, no automatic rotation, no ads
+  or sponsored placement, hides itself when no valid item exists, compact capped height in portrait
+  and landscape.
+- Visual revision: 12 dp rounded-square tiles and cards, larger ARVEX logo, View all aligned with its
+  heading, 16:9 artwork cards for Suggested Games, no nested containers or decorative borders.
+- Performance set: system CPU utilization only when reliably readable, RAM, battery percentage,
+  battery temperature (labelled), and thermal status. Storage, processor count and architecture stay
+  in the data model for the future Performance Center.
+- Device feasibility probe (Nothing A069, Android 17 / API 37, unprivileged app process, temporary
+  test since deleted): `/proc/stat` and `/proc/loadavg` fail with `EACCES`; `HardwarePropertiesManager`
+  CPU usage and temperatures throw `SecurityException`; `SystemHealthManager.getCpuHeadroom` throws
+  `UnsupportedOperationException`; `currentThermalStatus` and `getThermalHeadroom` work;
+  `/sys/class/thermal` zones are readable on this device, including `cpuss` and `gpuss`, but the
+  names are OEM-specific and absent sensors report impossible values. Home therefore shows CPU as
+  unavailable on this device.
+- Artwork: original ARVEX artwork, publisher artwork with documented third-party app permission, or
+  neutral fallback. No runtime API, no embedded keys, no paid service. No unverified art is bundled.
+- Icon rendering: circular appearance comes from the adaptive-icon mask in the launcher bitmap, not
+  from the shared tile. An opt-in full-bleed renderer is proposed and not implemented; the approved
+  Game Space layout is unchanged.
+- Open checks before implementation: confirm the new lint warning from Task 2.2A (the `%d logical
+  processors` string, to become a plural resource), review the sampling-stop test strategy, and plan
+  the 200% font-scale verification.
+
+### Task 2.2C — Home final polish and adaptive UX (complete and approved for MVP, 2026-12-15)
+
+**Status:** Complete and approved for MVP (2026-12-15) with Task 2.2. No architecture decision changed;
+ADR 0010 records the details. Checks: 266 unit tests, 198 instrumented tests, 0 lint errors / 18
+warnings, debug build and install on Nothing A069. Device verification covers the banner, the
+performance cards and the Details dialog, Suggested Games, landscape with the navigation rail,
+the bottom bar at 200% font scale, two real launches with recents in launch order after a
+force-stop and relaunch, a long press opening the management sheet, and the banner action opening
+Game Space. Final corrections (adaptive icon-only navigation at 200% font, banner growth so no
+text clips, equal section gaps, CPU line spacing, plain thermal wording) are recorded in ADR 0010.
+Screenshots: `C:/Users/MrKartick/AppData/Local/Temp/arvex_2.2c/review/` and
+`C:/Users/MrKartick/AppData/Local/Temp/arvex_2.2c/review2/` (final corrections).
+
+- Banner artwork is drawn in Compose from the item's `artworkKey` (a six-tile game shelf with one
+  crimson tile; four bars on a baseline). The two featured vector drawables and the artwork map were
+  deleted. Copy is shorter, the crimson action plate is visual only, the whole page is the single
+  tap target, and the banner height adapts to a compact window and the font scale.
+- Performance shows four labelled cards (memory, battery, battery temperature, thermal severity),
+  with CPU as a fifth card only when readable. The unavailable reason is one compact line, and the
+  **Details** header action opens a dialog with the full explanations and the sample time.
+- The Performance Center entry is one non-clickable row with plain "Coming soon" text.
+- Suggested Games lost its subtitle, and the neutral fallback is now a single muted initial over a
+  2 dp crimson rule instead of a loading-style frame.
+- Recently Played and Installed Games sit side by side from 600 dp; compact-height windows use 16 dp
+  section spacing; the performance card count follows width and font scale, not orientation.
+- The bottom bar is purpose-built: at 200% font the widest label is measured at its true scaled size; if it does not fit on one line in one item, the whole bar goes icon-only with all five destinations aligned and full names in the accessible name, so "Game Space" never truncates. Text is never shrunk and font scaling is never disabled.
+
+### Task 2.3 — Onboarding and centralized permission management (next pending task)
 
 Three stages, all optional permissions skippable:
 

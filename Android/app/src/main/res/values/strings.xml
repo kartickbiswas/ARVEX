@@ -9,25 +9,94 @@
     <string name="destination_tools">Tools</string>
     <string name="destination_game_space_compact">Games</string>
 
-    <!-- Home. Section titles and the honest empty content shown until real data sources exist. -->
+    <!-- Home. A branded header, a featured banner and four data sections, with honest loading,
+         empty and failure states. Icon-only rows never draw game names; those exist for
+         accessibility only. -->
+    <string name="home_featured_action_open_games">Open Game Space</string>
+    <string name="home_featured_page">Page %1$d of %2$d</string>
+
     <string name="home_section_recently_played">Recently Played</string>
     <string name="home_section_installed_games">Installed Games</string>
     <string name="home_section_performance">Performance Overview</string>
-    <string name="home_section_discover">Discover</string>
     <string name="home_section_suggested">Suggested Games</string>
-    <string name="home_empty_recently_played_title">Nothing played yet</string>
+
+    <string name="home_brand_description">ARVEX, Beyond Games</string>
+    <string name="home_brand_profile">Profile and settings, not available yet</string>
+
+    <string name="home_view_all">View all</string>
+    <string name="home_tile_open">Open game</string>
+    <string name="home_tile_manage">Game options</string>
+    <string name="home_platform_android">Android</string>
+
+    <string name="home_loading_recent">Reading your game history…</string>
+    <string name="home_loading_installed">Looking for installed games…</string>
     <string name="home_empty_recently_played_message">Games you launch from ARVEX will appear here.</string>
     <string name="home_empty_installed_title">No supported games detected</string>
     <string name="home_empty_installed_message">Supported games will appear here when ARVEX can detect them.</string>
-    <string name="home_empty_performance_message">Performance monitoring is not available yet.</string>
-    <string name="home_discover_note">Game discovery will be available when an approved catalog source is connected.</string>
-    <string name="home_suggested_note">Suggestions will appear when a recommendation source is available.</string>
-    <string name="home_brand_description">ARVEX, Beyond Games</string>
-    <string name="home_brand_search">Search, not available yet</string>
-    <string name="home_brand_profile">Profile and settings, not available yet</string>
-    <string name="home_featured_label">FEATURED</string>
-    <string name="home_featured_title">Your library, in one place</string>
-    <string name="home_featured_message">Your most recent ARVEX launch will be featured here.</string>
+    <string name="home_recent_library_unavailable">Your game library could not be read, so recent launches cannot be shown.</string>
+    <string name="home_recent_history_unavailable">Launch history could not be read. Your installed games are still shown below.</string>
+    <string name="home_installed_failed_title">Installed games could not be shown</string>
+    <string name="home_installed_discovery_failed">Android did not return the installed apps this time.</string>
+    <string name="home_installed_overrides_failed">Saved games could not be read, so the library cannot be shown accurately.</string>
+    <string name="home_installed_retry">Try again</string>
+
+    <string name="home_performance_loading">Reading device status…</string>
+    <string name="home_performance_failed_title">Device status could not be read</string>
+    <string name="home_performance_failed_message">Your games are unaffected. Home will read the device again while it is visible.</string>
+    <string name="home_metric_memory">Memory</string>
+    <string name="home_metric_battery">Battery</string>
+    <string name="home_metric_thermal">Thermal status</string>
+    <string name="home_metric_cpu_usage">CPU usage</string>
+    <string name="home_metric_cpu_usage_detail">System-wide</string>
+    <string name="home_metric_cpu_usage_unavailable">CPU usage is not available on this device. Android does not expose system-wide CPU use to apps.</string>
+    <string name="home_metric_memory_detail">%1$s GB used of %2$s GB</string>
+    <string name="home_metric_percent_value">%1$d%%</string>
+    <string name="home_metric_percent_used_value">%1$d%% used</string>
+    <string name="home_metric_not_supported">Not supported by this Android version or device.</string>
+    <string name="home_battery_charging">charging</string>
+    <string name="home_battery_not_charging">not charging</string>
+    <string name="home_battery_charging_unknown">charging state unknown</string>
+    <string name="home_metric_temperature">Battery temperature</string>
+    <string name="home_metric_temperature_value">%1$s °C</string>
+    <string name="home_metric_temperature_detail">Reported by Android</string>
+    <string name="home_metric_thermal_detail">Android severity level</string>
+    <string name="home_metric_cpu_unavailable_short">Unavailable</string>
+    <string name="home_metric_read_failed">This reading failed. Home tries again while it is visible.</string>
+    <string name="home_thermal_none">Normal</string>
+    <string name="home_thermal_light">Slightly warm</string>
+    <string name="home_thermal_moderate">Warm</string>
+    <string name="home_thermal_severe">Hot</string>
+    <string name="home_thermal_critical">Very hot</string>
+    <string name="home_thermal_emergency">Too hot</string>
+    <string name="home_thermal_shutdown">Shutting down</string>
+    <string name="home_thermal_android_none">Android calls this level None.</string>
+    <string name="home_thermal_android_light">Android calls this level Light.</string>
+    <string name="home_thermal_android_moderate">Android calls this level Moderate.</string>
+    <string name="home_thermal_android_severe">Android calls this level Severe.</string>
+    <string name="home_thermal_android_critical">Android calls this level Critical.</string>
+    <string name="home_thermal_android_emergency">Android calls this level Emergency.</string>
+    <string name="home_thermal_android_shutdown">Android calls this level Shutdown.</string>
+    <string name="home_performance_center_title">Performance Center</string>
+    <string name="home_performance_center_status">Coming soon</string>
+    <string name="home_section_performance_action">Details</string>
+    <string name="home_performance_details_title">About these readings</string>
+    <string name="home_performance_details_summary">Home reads these values from Android while the screen is visible, and refreshes them about every 15 seconds.</string>
+    <string name="home_performance_details_memory">"Memory is whole-device RAM, not ARVEX's own use."</string>
+    <string name="home_performance_details_battery">"Battery temperature comes from Android's battery state. Thermal status is Android's severity level, not a temperature."</string>
+    <string name="home_performance_details_cpu_available">CPU usage is system-wide busy time, not the ARVEX process.</string>
+    <string name="home_performance_details_sampled">Last read: %1$s</string>
+    <string name="home_performance_details_close">Close</string>
+
+    <string name="home_suggested_loading">Checking suggestions against your library…</string>
+    <string name="home_suggested_official_site">Official site</string>
+    <string name="home_suggested_empty">No suggestions are bundled in this build.</string>
+    <string name="home_suggested_all_installed_title">Everything here is installed</string>
+    <string name="home_suggested_all_installed_message">You already have every suggested game in your library.</string>
+    <string name="home_suggested_library_unavailable">Suggestions stay hidden until installed games can be checked.</string>
+
+    <string name="home_message_hidden">%1$s was hidden. Add it back later from Game Space.</string>
+    <string name="home_message_failed">That change could not be saved.</string>
+    <string name="home_message_destination_unavailable">The official site for %1$s could not be opened.</string>
 
     <!-- Game Space. Top bar, platform selector and the installed-game library. -->
     <string name="gamespace_title">Game Space</string>

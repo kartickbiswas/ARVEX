@@ -3,9 +3,10 @@
 **Status:** Product direction approved on 2026-12-13. The app shell, theme, navigation, shared
 components, Game Space library, favorites, and native Android game launching and management are
 **implemented and approved through Task 1.8K** (2026-12-13), and Task 2.1 game activity tracking is
-implemented and under review. All other product features below are approved direction unless the
+complete and approved (2026-12-13), and Task 2.2 Home data integration including 2.2A, 2.2B and 2.2C
+is complete and approved for MVP (2026-12-15). All other product features below are approved direction unless the
 section says otherwise; none is implemented yet.
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-15
 
 Every feature must satisfy the platform constraints in `ARVEX-Technical-Constraints.md` and the
 capability rules in `ARVEX-Device-Compatibility.md`.
@@ -33,39 +34,62 @@ user turns it on. No integration is shown as available before it is real.
 
 ## 1. Home
 
-**Status:** Approved planned revision. The current screen still has a featured banner and a
-Discover section; both are replaced by the structure below in the Home data task.
+**Status:** Implemented through Task 2.2C, complete and approved for MVP (2026-12-15). The featured banner, adaptive
+performance grid, artwork suggestion cards and rounded-square icons are in place, and Task 2.2C adds
+Compose-drawn banner artwork, four labelled metric cards with a details dialog, a finished-looking
+suggestion fallback, and a bottom bar whose labels (or whole-bar icon-only mode) adapt at large font. ADR 0009 supersedes ADR 0004; ADR 0010 supersedes ADR 0009's section list and metric set.
 
 ### Structure
 
-Exactly four sections, in this order:
+A header and five content areas, in this order:
 
 | # | Section | Content | Rules |
 | --- | --- | --- | --- |
-| 1 | Recently played | Games started from ARVEX, across supported platforms | **Icon only**; no names and no nested containers |
-| 2 | Installed games | Installed games across supported platforms | **Icon only**; no names and no nested containers |
-| 3 | Performance overview | Measured device metrics | Real values or an explicit unavailable state |
-| 4 | Suggested games | Suggestions from the library or context | Richer artwork and information allowed; no ads |
+| 1 | Featured banner | Bundled local editorial catalog | Manual swipe only; no automatic rotation; no ads or sponsored placement; hidden when no valid item exists; compact capped height |
+| 2 | Recently played | Up to eight visible games launched from ARVEX | **Icon only**; no names and no nested containers; newest first; 12 dp rounded square |
+| 3 | Installed games | Available installed games across supported platforms | **Icon only**; no names and no nested containers; deterministic name order; 12 dp rounded square |
+| 4 | Performance overview | Measured device metrics | Memory, battery percentage with charging state, battery temperature (its own card, labelled as battery) and thermal status; system CPU as a fifth card only when reliably readable; one compact unavailable line, with the full reason in the Details dialog |
+| 5 | Suggested games | Locally bundled curated catalog | 16:9 artwork, title, genre, platform and an official-site action; 12 dp rounded square; no ads |
 
-- Profile and settings are reachable from the Home header.
-- No advertisements and no promotional sections.
+- A branded header sits above the sections. There is no search glyph; the profile entry is present but
+  non-clickable and described as not available yet until that destination exists.
+- Recently played and installed games: tap launches, long press opens the shared management sheet.
+- Installed games has a **View all** action that opens Game Space.
+- No advertisements, sponsored placement, affiliate links or promotional sections.
 - No invented title, artwork, metadata, or Play action.
 - Remaining space after the sections stays empty or shows an honest state; do not add filler.
 
 ### Acceptance criteria
 
-- Recently played and installed games render clean icons without extra card containers.
-- Each icon-only tile exposes the game name and action through `contentDescription`.
+- Recently played and installed games render clean icons without card containers or visible names.
+- Each icon-only tile exposes the game name, click and long-click action through semantics.
 - Missing artwork uses the approved fallback icon.
 - Empty states explain how games or content appear; no sample games.
-- Performance overview never shows a hardcoded, simulated, or estimated metric.
-- Suggested games show an honest empty state until a legitimate content source is approved.
+- Recently played is limited to ARVEX-initiated launches and excludes hidden or unavailable games.
+- Performance overview never shows a hardcoded, simulated, or estimated metric. Battery temperature
+  is never labelled as CPU temperature, thermal status is a severity rather than °C, and sampling
+  stops when Home is not visible. Application-process CPU usage is never shown as system-wide CPU
+  utilization, and CPU headroom is never shown as utilization. API source names and sample timestamps
+  stay in the underlying models and are not repeated on the Home cards. An unsupported source is
+  attempted once per process and then reported as unavailable, not retried on every sample.
+  Storage, processor count and architecture stay in the data model for the future Performance
+  Center and are not Home cards.
+- Suggested games exclude installed and hidden games, use verified package names and official HTTPS
+  destinations, and fail gracefully when a destination cannot be opened.
+- Featured banner content is editorial only: games, ARVEX announcements, modules and events from the
+  bundled catalog. It has manual paging without automatic rotation, no sponsored item, and no
+  network call. An item without a valid action is not clickable.
+- Bundled artwork is original ARVEX artwork, publisher artwork with documented permission covering
+  third-party application use, or neutral fallback artwork. Each external asset records its source,
+  retrieval date, licence, attribution and restrictions; public availability is not a licence.
 - Tap targets are at least 48 dp; rows scroll with stable keys.
-- Portrait, landscape, and larger widths keep the hierarchy.
+- Portrait, landscape, larger widths, TalkBack order and 200% font scaling keep the hierarchy.
 
 ### Dependencies
 
-Game activity tracking, package discovery, per-metric telemetry, an approved content source.
+Game activity tracking, package discovery, unprivileged device telemetry, and the bundled catalog.
+Licensed cover artwork, Usage Access for system-wide recent games, and the Profile/Settings
+destinations remain outstanding.
 
 ## 2. Game Space
 
@@ -122,7 +146,7 @@ deferred.
 ## 3. Game activity tracking
 
 **Status:** Implemented in Task 2.1, completed and approved (2026-12-13). Game Space uses it for
-the “Recently launched” sort; Home consumption is Task 2.2.
+the “Recently launched” sort; Home's Recently Played consumes it (Task 2.2, complete and approved for MVP).
 
 ### Scope
 
@@ -392,7 +416,12 @@ on commercial, legal, provider, and policy decisions.
 ## 14. Cross-cutting requirements
 
 - **Accessibility:** content descriptions for icon-only tiles, 48 dp targets, font scale,
-  landscape, controller focus, reduced motion.
+  landscape, controller focus, reduced motion. The 200% font truncation of the bottom navigation
+  labels found in the Task 2.2B review was fixed in Task 2.2C final corrections: the widest label
+  is measured at its true scaled size; if it does not fit on one line in one item, the whole bar
+  goes icon-only with all five destinations aligned and full names in the accessible name, never
+  clipping, shrinking text or disabling font scaling. Verified on device at 200% font scale on
+  Home and Game Space.
 - **Performance:** no main-thread I/O, lazy lists, lifecycle-aware sampling, foreground-first
   defaults.
 - **Privacy:** minimal permissions, no analytics or telemetry upload without explicit approval,

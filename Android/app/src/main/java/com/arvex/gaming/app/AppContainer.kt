@@ -16,17 +16,24 @@ import com.arvex.gaming.core.data.game.GameIconProvider
 import com.arvex.gaming.core.data.game.safePackageNameOrNull
 import com.arvex.gaming.core.data.game.userGameOverridesDataStore
 import com.arvex.gaming.core.data.game.gameFavoritesDataStore
+import com.arvex.gaming.core.data.featured.BundledFeaturedCatalog
+import com.arvex.gaming.core.data.performance.AndroidDevicePerformanceRepository
 import com.arvex.gaming.core.data.platform.AndroidPlatformIntegration
 import com.arvex.gaming.core.data.platform.DefaultGamePlatformRegistry
+import com.arvex.gaming.core.data.suggested.CuratedSuggestedGameCatalog
 import com.arvex.gaming.core.domain.ActivityRecordingGameLauncher
+import com.arvex.gaming.core.domain.DevicePerformanceRepository
+import com.arvex.gaming.core.domain.FeaturedCatalog
 import com.arvex.gaming.core.domain.GameActivityRepository
 import com.arvex.gaming.core.domain.GameCandidateSource
 import com.arvex.gaming.core.domain.DefaultGameLauncher
 import com.arvex.gaming.core.domain.GameFavoritesRepository
+import com.arvex.gaming.core.domain.GameLaunchCoordinator
 import com.arvex.gaming.core.domain.GameLauncher
 import com.arvex.gaming.core.domain.GameLibraryRepository
 import com.arvex.gaming.core.domain.GamePlatformRegistry
 import com.arvex.gaming.core.domain.InstalledGameDiscovery
+import com.arvex.gaming.core.domain.SuggestedGameCatalog
 import com.arvex.gaming.core.domain.UserGameOverridesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -119,6 +126,35 @@ class AppContainer(context: Context) {
         // No retry scope by design: the recorder makes exactly one cancellation-shielded attempt,
         // so a failure can never duplicate an event or restore cleared history.
     )
+
+    /**
+     * The one duplicate-launch gate, shared by Game Space and Home.
+     *
+     * A per-screen guard would let a rapid screen switch dispatch the same game twice, so the
+     * in-flight check and the short post-dispatch window live here instead of in a ViewModel.
+     */
+    val gameLaunchCoordinator: GameLaunchCoordinator = GameLaunchCoordinator(gameLauncher)
+
+    /**
+     * Real Android device metrics for Home's performance overview.
+     *
+     * It reads only unprivileged platform APIs, collects while Home is visible, and adds no
+     * permission. The future Performance Center can reuse the same contract and implementation.
+     */
+    val devicePerformance: DevicePerformanceRepository = AndroidDevicePerformanceRepository(
+        appContext,
+    )
+
+    /** The bundled editorial suggestion catalog; no network, account or sponsored placement. */
+    val suggestedGames: SuggestedGameCatalog = CuratedSuggestedGameCatalog
+
+    /**
+     * The bundled featured banner content.
+     *
+     * It is local and editorial only: ARVEX announcements and modules today, with no advertising,
+     * no tracking and no network (ADR 0010). An empty list hides the banner.
+     */
+    val featuredContent: FeaturedCatalog = BundledFeaturedCatalog
 
     /**
      * Observable platform registry for Game Space.

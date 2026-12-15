@@ -28,7 +28,7 @@ Formal decision: `Docs/decisions/0003-dark-design-system.md`.
 | --- | --- |
 | Four-item bottom bar (Home, Games, Performance, Settings) | Five destinations: Home, Game Space, Portal, Store, Tools |
 | Game names under Recently Played | Icon-only Recently Played and Installed Games |
-| Featured hero on Home | No Featured section; Home has exactly five sections |
+| Featured hero on Home | Approved as a compact editorial banner from a local catalog (ADR 0010): manual swipe only, no auto-rotation, no ads, hidden when empty |
 | Red glow, neon edges, decorative gradients | Prohibited as decoration |
 | Glowing performance ring/line graph | May only plot real samples with real axes and labels |
 | Brighter reference red | Provisional `#C81E2E`; official brand value still unresolved |
@@ -219,8 +219,8 @@ snackbar host.
   `contentDescription` exposes the game name; role is a button; target ≥48 dp.
 - **Fallback game artwork:** generic gamepad glyph on the surface background, no visible name, no
   nested card. `contentDescription` still exposes the game name.
-- **Rich media card:** artwork + title + optional description. Allowed only for Discover and
-  Suggested Games. No sponsored badge or paid placement.
+- **Rich media card:** artwork + title + optional description. Allowed only for the featured banner
+  and Suggested Games. No sponsored badge or paid placement.
 - **Status chip:** icon + label + color; never color alone.
 - **Metric tile:** value, unit, label, sample time, and source; explicit unavailable reason.
 - **Empty/error state:** icon, short reason, one action. No fake games, metrics, or offers.
@@ -231,24 +231,42 @@ snackbar host.
 
 ## 8. Home composition
 
-Home is a gaming-launcher dashboard: a compact branded header, a cinematic featured banner, and
-exactly five sections in this order.
+Home is a gaming-launcher dashboard: a compact branded header and five content areas in this order
+(ADR 0010).
 
-1. **Recently Played** — horizontal row; artwork only; no names, metadata, or nested containers.
-2. **Installed Games** — icon grid/row; artwork only; no names, metadata, or nested containers.
-3. **Performance Overview** — measured values or explicit unavailable states.
-4. **Discover** — rich artwork, titles, and descriptions allowed.
-5. **Suggested Games** — rich cards allowed; no sponsored or paid placement.
+1. **Featured banner** — bundled editorial catalog; manual swipe only, no auto-rotation; hidden when
+   empty; artwork drawn in Compose (a game-tile shelf, a bar chart), never abstract circles or
+   diagonal bands; short copy; height 160–240 dp in portrait and 112–148 dp in a compact-height
+   window, growing with the font scale (Task 2.2C).
+2. **Recently Played** — horizontal row; artwork only; 12 dp rounded square; no names, metadata, or
+   nested containers.
+3. **Installed Games** — icon row; artwork only; 12 dp rounded square; no names, metadata, or nested
+   containers.
+4. **Performance Overview** — four cards: memory (percent, used and total), battery (percent and
+   charging state), battery temperature (its own card, labelled as battery, in °C) and thermal
+   status (Android's severity word). System CPU utilization is a fifth card only when a reliable
+   reading exists. Unavailable states are one compact line, and the full explanation sits in a
+   dialog opened by the section header's **Details** action.
+5. **Suggested Games** — 16:9 artwork cards with title, genre, platform and an external indicator;
+   12 dp rounded square; no sponsored or paid placement; no subtitle. Without cleared artwork the
+   card shows a single muted initial over a 2 dp crimson rule, which reads as finished art.
 
-The header shows the approved ARVEX logo and wordmark, with search and profile glyphs that are
-visible but not interactive until their destinations exist. The featured banner shows the most
-recent ARVEX-launched game, or the ARVEX branded fallback while no such game exists. It is a
-presentation surface, not a sixth section and never a sponsored placement.
+The section order is fixed. Recently Played and Installed Games sit side by side from 600 dp of
+width, and the section gap drops from 24 dp to 16 dp in a compact-height window. The performance
+card count follows window width and font scale, never the orientation.
+
+The header shows the approved ARVEX logo and wordmark, with the profile entry visible but not
+interactive until its destination exists. The featured banner is a presentation surface, never a
+sponsored placement.
 
 Rules:
 
 - The featured banner shows no invented game title, artwork, metadata, or Play action; a Play
-action appears only with a real launch target.
+action appears only with a real launch target, and an item with no action is not clickable.
+- The featured banner never advances by itself. Pagination dots are subtle and outside the touch
+  target area.
+- Suggested Games artwork is original ARVEX artwork, publisher artwork with documented permission,
+  or the neutral fallback; never unlicensed publisher art.
 - Game names for icon-only tiles are exposed to TalkBack, not shown visually.
 - No visible text labels under Recently Played or Installed Games artwork.
 - No nested mini-cards or decorative containers around game icons.
@@ -268,8 +286,7 @@ action appears only with a real launch target.
 - **Motion:** respect reduced-motion settings (see §10).
 - **Status:** announce errors, empty states, and permission changes; do not rely on color alone.
 - **Orientation:** portrait and landscape must preserve hierarchy and reachability.
-- **Navigation labels:** allow the compact “Games” label to wrap or truncate only if the full
-  destination title remains available to accessibility services.
+- **Navigation labels:** the widest label is measured at its true scaled size. If it fits on one line in one item, labels are shown. Otherwise the whole bottom bar is icon-only, all five destinations stay, and the full destination name stays in the accessible name. Font scaling is never disabled and text is never shrunk. The 200% font truncation (“Gam…”) found in the Task 2.2B review was fixed in Task 2.2C final corrections and is checked by an instrumented test.
 
 ## 10. Motion
 

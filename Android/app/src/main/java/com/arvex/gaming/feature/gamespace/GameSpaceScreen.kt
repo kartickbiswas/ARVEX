@@ -1,6 +1,5 @@
 package com.arvex.gaming.feature.gamespace
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -53,15 +52,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
@@ -85,6 +81,9 @@ import com.arvex.gaming.core.domain.GameDiscoveryFailure
 import com.arvex.gaming.core.domain.PlatformId
 import com.arvex.gaming.core.model.Game
 import com.arvex.gaming.core.model.PackageName
+import com.arvex.gaming.feature.game.GameHideDialog
+import com.arvex.gaming.feature.game.GameManagementSheet
+import com.arvex.gaming.feature.game.rememberGameArtwork
 import com.arvex.gaming.navigation.ArvexWidthClass
 import com.arvex.gaming.navigation.currentArvexWidthClass
 import com.arvex.gaming.ui.theme.ArvexColors
@@ -429,7 +428,7 @@ fun GameSpaceScreen(
     }
 
     managementGame?.let { game ->
-        GameSpaceManagementSheet(
+        GameManagementSheet(
             game = game,
             isFavorite = when (val favoriteState = state.favoriteState) {
                 GameSpaceFavoritesUiState.Loading,
@@ -451,7 +450,7 @@ fun GameSpaceScreen(
         )
 
         if (isHideDialogVisible) {
-            GameSpaceHideDialog(
+            GameHideDialog(
                 game = game,
                 onConfirm = {
                     isHideDialogVisible = false
@@ -902,24 +901,6 @@ private fun GameSpaceSortRow(
             }
         }
     }
-}
-
-/**
- * Loads one tile's artwork.
- *
- * The icon is deliberately not part of [GameSpaceUiState]: artwork is per-tile, so a slow icon
- * recomposes only its own tile instead of rebuilding the whole screen state. [produceState] ties the
- * load to the tile's lifetime, and the provider deduplicates concurrent requests for one package.
- */
-@Composable
-internal fun rememberGameArtwork(
-    iconProvider: GameIconProvider?,
-    packageName: PackageName,
-): Painter? {
-    val bitmap by produceState<Bitmap?>(initialValue = null, iconProvider, packageName) {
-        value = iconProvider?.icon(packageName)
-    }
-    return remember(bitmap) { bitmap?.asImageBitmap()?.let(::BitmapPainter) }
 }
 
 /**

@@ -6,7 +6,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.arvex.gaming.feature.gamespace.GameSpaceRoute
-import com.arvex.gaming.feature.home.HomeScreen
+import com.arvex.gaming.feature.home.HomeRoute
 import com.arvex.gaming.feature.portal.PortalScreen
 import com.arvex.gaming.feature.store.StoreScreen
 import com.arvex.gaming.feature.tools.ToolsScreen
@@ -30,7 +30,10 @@ fun ArvexNavHost(
     ) {
         arvexNavDestinations.forEach { destination ->
             composable(destination.route) {
-                DestinationContent(destination = destination)
+                DestinationContent(
+                    destination = destination,
+                    navController = navController,
+                )
             }
         }
     }
@@ -46,9 +49,15 @@ fun ArvexNavHost(
 @Composable
 private fun DestinationContent(
     destination: TopLevelDestination,
+    navController: NavHostController,
 ) {
     when (destination) {
-        TopLevelDestination.Home -> HomeScreen()
+        TopLevelDestination.Home -> HomeRoute(
+            onOpenGameSpace = {
+                navController.navigateToTopLevelDestination(TopLevelDestination.GameSpace)
+            },
+        )
+
         TopLevelDestination.GameSpace -> GameSpaceRoute()
         TopLevelDestination.Portal -> PortalScreen()
         TopLevelDestination.Store -> StoreScreen()

@@ -30,8 +30,11 @@ remains **Game Space**.
 Mandatory V1 modules: **Game Space**, **Performance Center**, **Gaming Bar**. They live under
 Tools with contextual entry points; they are not top-level tabs.
 
-Home has exactly five sections: **Recently Played**, **Installed Games**, **Performance
-Overview**, **Discover**, **Suggested Games**. There is **no Featured section**.
+Home has a header and five content areas, in this order: **Featured banner**, **Recently Played**,
+**Installed Games**, **Performance Overview**, **Suggested Games**. The featured banner is a
+fixed-height editorial carousel from a bundled local catalog: manual swipe only, no automatic
+rotation, no advertisements or sponsored placement, hidden when no valid item exists (ADR 0010).
+There is no Discover section.
 
 ## Approved architecture and design direction
 
@@ -48,7 +51,7 @@ Overview**, **Discover**, **Suggested Games**. There is **no Featured section**.
 - Use adaptive layouts based on window size classes, not device orientation.
 - Preserve accessibility and real-device compatibility.
 
-Formal decisions are recorded in `Docs/decisions/` (ADR 0002–0008).
+Formal decisions are recorded in `Docs/decisions/` (ADR 0002–0010).
 
 ## Development principles
 
@@ -88,7 +91,14 @@ Formal decisions are recorded in `Docs/decisions/` (ADR 0002–0008).
   accessibility descriptions, and missing artwork uses a fallback icon. **Discover** and
   **Suggested Games** may show rich artwork, titles, and descriptions, from a documented,
   legitimate source and with no sponsored placement.
-- Icon-only game tiles need TalkBack labels, a button role, and a 48 dp minimum target.
+- Icon-only game tiles need TalkBack labels, a button role, and a 48 dp minimum target. Game
+tiles and Home cards use the 12 dp rounded-square shape.
+- Performance Overview shows system CPU utilization only when it is reliably readable, plus RAM,
+battery percentage, battery temperature (labelled as battery) and thermal status. Application CPU
+usage is never shown as system CPU utilization, and thermal status is never shown as a temperature.
+- Bundled artwork is original ARVEX artwork, publisher artwork with documented permission that covers
+third-party application use, or neutral fallback artwork. Every external asset records its source,
+date, licence, attribution and restrictions. Public availability is not a licence.
 - Support font scaling to 200%; do not clip essential text.
 - Do not show fake telemetry graphs, gauges, or waveforms. Any graph plots real samples with real
   axes and labels.

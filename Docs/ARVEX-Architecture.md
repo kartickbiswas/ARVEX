@@ -3,11 +3,13 @@
 **Status:** Phase 0 architecture direction accepted. The Phase 1 shell, theme, navigation, shared
 components, the persistence layer, the installed-game library, the Game Space screen and native
 Android game launching and management are implemented. Task 1.8K is complete and approved
-(2026-12-13). Task 2.1 (game activity tracking) is complete and approved (2026-12-13). Remaining V1
-modules (Home game integration, onboarding, Portal, Store, Performance
+(2026-12-13). Task 2.1 (game activity tracking) is complete and approved (2026-12-13). Task 2.2
+(Home data integration, Task 2.2 including 2.2A, 2.2B and 2.2C) is complete and approved for MVP
+(2026-12-15). Remaining V1
+modules (onboarding, Portal, Store, Performance
 Center, Game Bar, availability system, Module Manager) are approved direction only and are not
 started. Some exact technical choices remain unresolved and are marked below.
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-14
 
 ## 1. Scope
 
@@ -21,6 +23,8 @@ and the V1 modules must follow. Decisions are formalized in:
 - `Docs/decisions/0006-foreground-first-performance-and-gamingbar.md`
 - `Docs/decisions/0007-persistence-strategy.md`
 - `Docs/decisions/0008-navigation-strategy.md`
+- `Docs/decisions/0009-home-data-integration.md`
+- `Docs/decisions/0010-featured-banner-and-home-structure.md`
 
 “Accepted” below means owner-approved direction. It does not mean an unverified library, version,
 metric, or provider has been validated.
@@ -37,7 +41,7 @@ metric, or provider has been validated.
 | SDK | `compileSdk` 37, `targetSdk` 37, `minSdk` 29 |
 | Entry point | `MainActivity` → `ArvexTheme` → `ArvexRoot` → `ArvexAdaptiveNavigation` |
 | Libraries | Compose BOM 2026.02.01, activity-compose, navigation-compose 2.9.8, lifecycle 2.9.4, DataStore Preferences 1.3.0, Room 2.8.5 (KSP 2.2.10-2.0.2), kotlinx-coroutines 1.9.0, core-ktx, test deps |
-| Present | Navigation, manual DI, DataStore preferences, Room activity history, installed-game discovery, Game Space UI, native launching and activity tracking |
+| Present | Navigation, manual DI, DataStore preferences, Room activity history, installed-game discovery, Game Space UI, native launching and activity tracking, Home data integration |
 | Not present | Networking, serialization, benchmarking, Hilt/Koin, image-loading libraries |
 | Theme | Dark-only `ARVEXTheme` (ADR 0003): no light scheme, no `darkTheme` switch, no dynamic color |
 | Permissions | `REQUEST_DELETE_PACKAGES` only (normal install-time permission for the system uninstall confirmation); discovery uses a narrow launcher query |
@@ -50,8 +54,9 @@ and Tools are still honest placeholders.
 
 Dependency injection is manual and single-instance: `ArvexApplication` creates one `AppContainer`, which
 owns the application `CoroutineScope`, the discovery source, the DataStore-backed override repository,
-the game library repository, the add-game candidate source and the launcher-icon cache. There is no
-second container and no DI framework.
+the game library repository, the add-game candidate source, the launcher-icon cache, the activity
+repository, the recording game launcher, the app-wide `GameLaunchCoordinator`, the device performance
+repository and the curated suggested-game catalog. There is no second container and no DI framework.
 
 Persistence is DataStore Preferences for settings and library decisions, plus one Room database for
 game activity history. `DataStoreUserGameOverridesRepository` stores the user's add/hide decisions
@@ -68,6 +73,30 @@ Game Space (`feature/gamespace/`) is the first feature to consume that pipeline:
 four library phases into one immutable UI state, and the screen renders a responsive artwork grid with
 search, sort, availability filter, hide and add-game actions. Launcher icons are read off the main
 thread and cached in a bounded LRU; artwork never enters the domain model.
+
+Home (`feature/home/`, Task 2.2, complete and approved for MVP) consumes the same repositories and launcher; it adds no
+database and no second library state. `HomeViewModel` combines the library, override, recent-activity,
+performance and catalog flows into one immutable `HomeUiState` with independently failing sections:
+Recently Played, Installed Games, Performance Overview and Suggested Games (ADR 0009). Task 2.2B
+(ADR 0010, implemented) adds a header and a featured banner above them from the bundled
+`FeaturedCatalog`, adapts the performance grid to supported metrics, and renders suggestion cards
+from optional catalog artwork. `CpuUtilizationSource` owns the process-wide capability probe, so a
+blocked source is expanded once and then reported as unavailable.
+
+Task 2.2C (implemented) splits the Home composables into `HomeScreen.kt` (assembly, header, game
+rows, section scaffolding), `HomeBanner.kt`, `HomePerformance.kt` and `HomeSuggested.kt`, and adds
+`HomeLayout.kt` with four pure helpers: `homePerformanceColumns`, `homeBannerHeight`,
+`homeUsesSideBySideRows` and `homeSectionSpacing`. Banner artwork is drawn in Compose from the
+item's `artworkKey`, so no featured vector drawable and no artwork map remain. Longer metric
+explanations live in `PerformanceDetailsDialog`; the section keeps only one compact unavailable
+line. The bottom navigation is a purpose-built bar with wrapping labels instead of Material 3
+`NavigationBar`. No repository, model, permission or dependency changed.
+`HomeRoute` owns Android-side effects (package-change refresh, app info, system uninstall, official
+site launch) and collects state with `collectAsStateWithLifecycle`. Launches go through
+`AppContainer.gameLauncher` (the recording decorator) and the shared `GameLaunchCoordinator`, so Home
+and Game Space enforce one duplicate-launch rule. Performance samples are read only while Home is
+observed and stop after 5 s of no subscribers; the Performance Center entry is an honest
+non-clickable status panel until that screen exists.
 
 ## 3. Approved architecture summary
 
@@ -216,6 +245,10 @@ Rules:
 
 - Every metric carries its own availability and reason.
 - No placeholder zero, fake graph, or estimated temperature.
+- System CPU utilization, application-process CPU usage and CPU headroom are three different
+  numbers; none may stand in for another. On the verified device only the application figure is
+  readable and `HardwarePropertiesManager` throws `SecurityException`, so the Home CPU card reports
+  unavailable after one probe per process (ADR 0010).
 - Thermal status is not a temperature in °C.
 - CPU/GPU clock control is not offered.
 - Validation on real devices is required before claiming support.
@@ -787,12 +820,12 @@ Home and future Portal launches all record through one path. It records only
 `GameLaunchOutcome.Dispatched`; failures, unsupported platforms and duplicate requests dropped by the
 ViewModel guard never reach Room. A persistence error is passed to an `onFailure` callback (the
 container logs it) and the launch still returns `Dispatched`. The wall clock is injectable and is
-separate from the ViewModel's monotonic duplicate clock. Future Home (Task 2.2) and Portal features
-must launch through `AppContainer.gameLauncher` and must not construct a raw platform launcher;
-that is what guarantees recording cannot be bypassed. Duplicate prevention stays in
-`GameSpaceViewModel` only (in-flight job + 1 s monotonic window) and is not part of the recording
-decorator, so a future screen that launches through the shared launcher gets recording but must
-keep its own double-tap protection.
+separate from the monotonic duplicate clock used by `GameLaunchCoordinator`. Home (Task 2.2) and
+future Portal features launch through `AppContainer.gameLauncher` and must not construct a raw
+platform launcher; that is what guarantees recording cannot be bypassed. Duplicate prevention lives
+in the app-wide `GameLaunchCoordinator` (in-flight guard + 1 s monotonic window) shared by Home and
+Game Space and is not part of the recording decorator, so any new screen must go through the
+coordinator instead of keeping its own guard.
 
 **Final-review reliability fix.** One defect was found and corrected: the first implementation
 awaited the Room write inline, so a ViewModel-scope cancellation right after dispatch (backgrounding,
@@ -836,7 +869,7 @@ launched games first (newest first), never-launched games after, and the case-in
 package comparator for every tie. A history read failure falls back to name order; the game list
 still loads.
 
-**Home contract.** Task 2.2 must use
+**Home contract.** Home uses
 `GameActivityRepository.observeVisibleRecent(library, limit)`, which pages through the bounded
 history (keyset `recentPageAfter`, 500 rows per page), joins each page to the visible library and
 only then applies the caller's limit. Applying a limit before filtering was a real defect class
@@ -844,8 +877,9 @@ found in review: hidden or unavailable rows could consume a whole page and retur
 games; paging means the visible limit is filled even when more than a page of newest rows is
 hidden or unavailable. `observeRecent(limit)` remains the raw history query for
 other consumers, and `resolveRecentGames` remains the pure join. Hidden games and games that are
-not currently launchable are excluded from visible results, while their rows stay in Room. No Home
-UI is part of this task.
+not currently launchable are excluded from visible results, while their rows stay in Room. Home
+shows at most eight of those games, newest first, and joins each summary back to its library game by
+`GameIdentity`.
 
 **Privacy and backup.** There is no permission, no Usage Access, no monitoring service, no network
 call and no account. Both backup rule files exclude `arvex_activity.db` (plus `-wal`/`-shm`) from
@@ -987,7 +1021,8 @@ Rules:
 2. Exact navigation library and version.
 3. Dependency alignment scope/versions.
 4. Recently Played future Usage Access (optional, never required).
-5. Suggested Games content source and licensing (Discover is no longer a Home section).
+5. Suggested Games: owner review of the bundled seven-game catalog and licensed cover artwork
+   (the catalog itself is implemented; Discover is no longer a Home section).
 6. Store commercial provider and policy model.
 7. Background monitoring beyond foreground-first behavior.
 8. Real-device capability validation (telemetry, overlay, capture).

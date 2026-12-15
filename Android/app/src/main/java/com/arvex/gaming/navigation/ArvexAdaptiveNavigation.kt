@@ -1,6 +1,9 @@
 package com.arvex.gaming.navigation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -8,31 +11,37 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarDefaults
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -235,12 +244,37 @@ fun ArvexAdaptiveNavigation(
 }
 
 /**
- * The compact Material 3 navigation bar: five items in approved order, one raised pill for the
- * selected destination, and a 1 dp divider that separates the bar from content.
+ * Whether the compact bar may draw its labels.
+ *
+ * Labels are drawn only when the widest measured label fits on one line inside one item, keeping
+ * the item's 2 dp horizontal padding on each side clear. When it would not fit, the whole bar
+ * switches to the aligned icon-only presentation instead of wrapping a word across lines.
+ */
+internal fun bottomBarShowsLabels(itemWidth: Dp, widestLabelWidth: Dp): Boolean =
+    widestLabelWidth <= itemWidth - 4.dp
+
+/** Minimum width an item needs before its label is drawn under the icon. */
+private val BottomBarLabelMinItemWidth: Dp = 72.dp
+
+/** The selected capsule behind one icon; it matches the rail capsule height. */
+private val BottomBarCapsuleWidth: Dp = 56.dp
+private val BottomBarCapsuleHeight: Dp = 32.dp
+
+/**
+ * The compact navigation bar: five items in approved order, one raised pill behind the selected
+ * icon, and a 1 dp divider that separates the bar from content.
+ *
+ * It is a purpose-built composable rather than Material 3 `NavigationBar` for one reason: the
+ * Material bar has a fixed height and single-line labels, so a large font scale truncated the
+ * labels to "Gam…". Here the item height follows its content. Labels are measured, not guessed:
+ * they are drawn only when the widest one fits on one line inside one item. At the largest font
+ * scale the widest label ("Portal") is wider than one item, so the bar switches as a whole to an
+ * icon-only presentation instead of wrapping a word across lines ("Game" / "s"). Every item then
+ * keeps its full destination name as its accessible description, so TalkBack and switch access
+ * still hear all five destinations, and the icons stay on one shared line.
  *
  * Colors come from the navigation-local constants above, never from the theme roles, so the bar
- * matches the reference screenshot without changing a global design token. `tonalElevation` is
- * zero because the scheme's `surfaceTint` is crimson and would otherwise tint the surface.
+ * matches the reference screenshot without changing a global design token.
  *
  * This presentation is approved and must not be redesigned by the rail work.
  */
@@ -260,51 +294,125 @@ private fun ArvexBottomNavigationBar(
             thickness = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant,
         )
-        NavigationBar(
-            modifier = Modifier.testTag(ArvexBottomBarTestTag),
-            containerColor = ArvexNavigationSurfaceColor,
-            tonalElevation = 0.dp,
-            windowInsets = NavigationBarDefaults.windowInsets,
-        ) {
-            TopLevelDestination.entries.forEach { destination ->
-                val fullLabel = stringResource(destination.labelRes)
-                val compactLabel = stringResource(destination.compactLabelRes)
-                NavigationBarItem(
-                    selected = destination == selected,
-                    onClick = { onSelect(destination) },
-                    icon = {
-                        Icon(
-                            painter = painterResource(destination.iconRes),
-                            // The visible label already announces the destination, so the glyph is
-                            // decorative. Game Space keeps its full name on the item itself below.
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = compactLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = ArvexNavigationSelectedColor,
-                        selectedTextColor = ArvexNavigationSelectedColor,
-                        indicatorColor = ArvexNavigationIndicatorColor,
-                        unselectedIconColor = ArvexNavigationUnselectedColor,
-                        unselectedTextColor = ArvexNavigationUnselectedColor,
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
                     ),
-                    // The compact label is "Games"; the destination identity stays "Game Space" for
-                    // accessibility services.
-                    modifier = if (fullLabel != compactLabel) {
-                        Modifier.semantics { contentDescription = fullLabel }
+                )
+                .testTag(ArvexBottomBarTestTag),
+        ) {
+            val itemWidth = maxWidth / TopLevelDestination.entries.size
+            val textMeasurer = rememberTextMeasurer()
+            val labelStyle = MaterialTheme.typography.labelMedium
+            val density = LocalDensity.current
+            // Measured at the current font scale: real labels scale with the user's setting, so
+            // the decision must use the scaled style or it never switches at 200%.
+            val scaledStyle = labelStyle.copy(
+                fontSize = labelStyle.fontSize * density.fontScale,
+                lineHeight = labelStyle.lineHeight * density.fontScale,
+            )
+            val widestLabelWidth = TopLevelDestination.entries
+                .map { destination -> stringResource(destination.compactLabelRes) }
+                .maxOf { label ->
+                    with(density) {
+                        textMeasurer.measure(AnnotatedString(label), scaledStyle).size.width.toDp()
+                    }
+                }
+            val showLabels = itemWidth >= BottomBarLabelMinItemWidth &&
+                bottomBarShowsLabels(itemWidth, widestLabelWidth)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TopLevelDestination.entries.forEach { destination ->
+                    ArvexBottomNavigationItem(
+                        destination = destination,
+                        selected = destination == selected,
+                        showLabel = showLabels,
+                        onSelect = { onSelect(destination) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One bar destination: the icon inside the selected capsule, and the compact label below it.
+ *
+ * The item is a single selectable node with [Role.Tab], so it reports the selected state, merges its
+ * children for TalkBack, and accepts keyboard and D-pad activation. Game Space shows the compact
+ * label "Games" but keeps its full destination name as the accessible description.
+ */
+@Composable
+private fun ArvexBottomNavigationItem(
+    destination: TopLevelDestination,
+    selected: Boolean,
+    showLabel: Boolean,
+    onSelect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val fullLabel = stringResource(destination.labelRes)
+    val compactLabel = stringResource(destination.compactLabelRes)
+    val contentColor = if (selected) {
+        ArvexNavigationSelectedColor
+    } else {
+        ArvexNavigationUnselectedColor
+    }
+
+    Column(
+        modifier = modifier
+            .heightIn(min = 56.dp)
+            .selectable(selected = selected, onClick = onSelect, role = Role.Tab)
+            .then(
+                if (!showLabel || fullLabel != compactLabel) {
+                    Modifier.semantics { contentDescription = fullLabel }
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = 2.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(BottomBarCapsuleWidth)
+                .heightIn(min = BottomBarCapsuleHeight)
+                .then(
+                    if (selected) {
+                        Modifier.background(ArvexNavigationIndicatorColor, CircleShape)
                     } else {
                         Modifier
                     },
-                )
-            }
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(destination.iconRes),
+                // The label announces the destination; the glyph stays decorative.
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        if (showLabel) {
+            Text(
+                text = compactLabel,
+                style = MaterialTheme.typography.labelMedium,
+                color = contentColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(top = 2.dp),
+            )
         }
     }
 }

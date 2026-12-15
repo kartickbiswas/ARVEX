@@ -1,4 +1,4 @@
-package com.arvex.gaming.feature.gamespace
+package com.arvex.gaming.feature.game
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -46,17 +46,17 @@ import com.arvex.gaming.ui.theme.ArvexColors
 import com.arvex.gaming.ui.theme.ArvexSpacing
 
 /** Stable hook for the management sheet. */
-const val GameSpaceManagementSheetTestTag: String = "arvex.gamespace.management"
+const val GameManagementSheetTestTag: String = "arvex.game.management"
 
 /** Stable hooks for each management action. */
-const val GameSpaceManageLaunchTestTag: String = "arvex.gamespace.manage.launch"
-const val GameSpaceManageFavoriteTestTag: String = "arvex.gamespace.manage.favorite"
-const val GameSpaceManageAppInfoTestTag: String = "arvex.gamespace.manage.app_info"
-const val GameSpaceManageHideTestTag: String = "arvex.gamespace.manage.hide"
-const val GameSpaceManageUninstallTestTag: String = "arvex.gamespace.manage.uninstall"
+const val GameManageLaunchTestTag: String = "arvex.game.manage.launch"
+const val GameManageFavoriteTestTag: String = "arvex.game.manage.favorite"
+const val GameManageAppInfoTestTag: String = "arvex.game.manage.app_info"
+const val GameManageHideTestTag: String = "arvex.game.manage.hide"
+const val GameManageUninstallTestTag: String = "arvex.game.manage.uninstall"
 
 /** Stable hook for the hide confirmation dialog. */
-const val GameSpaceHideDialogTestTag: String = "arvex.gamespace.hide_dialog"
+const val GameHideDialogTestTag: String = "arvex.game.hide_dialog"
 
 /** Keeps the sheet readable on wide windows such as a tablet or phone landscape. */
 private val SHEET_MAX_WIDTH = 640.dp
@@ -64,26 +64,29 @@ private val SHEET_MAX_WIDTH = 640.dp
 /**
  * Management sheet for one game.
  *
+ * It is shared by Game Space and Home. Game Space supplies launch and favorite because both are
+ * card-level actions there; Home launches on tap and only needs app info, hide and system uninstall,
+ * so it omits those two rows instead of duplicating the sheet.
+ *
  * It shows only real information: the game's own launcher icon, its title, the selected platform,
- * and the availability the last scan reported. Launch stays available even when the last scan said
- * the game was unavailable, because Android may have changed since then; the launcher reports the
- * live outcome and the screen explains it.
+ * and the availability the last scan reported. App info, hide and uninstall stay available even when
+ * the last scan said the game was unavailable, because Android may have changed since then.
  *
  * The action list scrolls, so a large font scale or a short landscape window never hides an action.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun GameSpaceManagementSheet(
+fun GameManagementSheet(
     game: Game,
-    isFavorite: Boolean,
     platformLabel: String,
     iconProvider: GameIconProvider?,
     onDismiss: () -> Unit,
-    onLaunch: () -> Unit,
-    onToggleFavorite: () -> Unit,
     onAppInfo: () -> Unit,
     onHide: () -> Unit,
     onUninstall: () -> Unit,
+    isFavorite: Boolean = false,
+    onLaunch: (() -> Unit)? = null,
+    onToggleFavorite: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val artwork = rememberGameArtwork(iconProvider, game.packageName)
@@ -93,7 +96,7 @@ internal fun GameSpaceManagementSheet(
         sheetState = sheetState,
         containerColor = ArvexColors.surface,
         contentColor = ArvexColors.onBackground,
-        modifier = Modifier.testTag(GameSpaceManagementSheetTestTag),
+        modifier = Modifier.testTag(GameManagementSheetTestTag),
     ) {
         Column(
             modifier = Modifier
@@ -156,66 +159,70 @@ internal fun GameSpaceManagementSheet(
                 }
             }
 
-            Surface(
-                onClick = onLaunch,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = ArvexSpacing.minTouchTarget)
-                    .testTag(GameSpaceManageLaunchTestTag),
-                shape = RoundedCornerShape(ArvexSpacing.medium),
-                color = ArvexColors.primary,
-                contentColor = ArvexColors.onPrimary,
-            ) {
-                Row(
-                    modifier = Modifier.padding(
-                        horizontal = ArvexSpacing.large,
-                        vertical = ArvexSpacing.medium,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(ArvexSpacing.small),
-                    verticalAlignment = Alignment.CenterVertically,
+            if (onLaunch != null) {
+                Surface(
+                    onClick = onLaunch,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = ArvexSpacing.minTouchTarget)
+                        .testTag(GameManageLaunchTestTag),
+                    shape = RoundedCornerShape(ArvexSpacing.medium),
+                    color = ArvexColors.primary,
+                    contentColor = ArvexColors.onPrimary,
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.arvex_icon_play),
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.gamespace_manage_launch),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
+                    Row(
+                        modifier = Modifier.padding(
+                            horizontal = ArvexSpacing.large,
+                            vertical = ArvexSpacing.medium,
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(ArvexSpacing.small),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.arvex_icon_play),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.gamespace_manage_launch),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
                 }
             }
 
-            ManagementAction(
-                label = stringResource(
-                    if (isFavorite) {
-                        R.string.gamespace_manage_remove_favorite
+            if (onToggleFavorite != null) {
+                ManagementAction(
+                    label = stringResource(
+                        if (isFavorite) {
+                            R.string.gamespace_manage_remove_favorite
+                        } else {
+                            R.string.gamespace_manage_add_favorite
+                        },
+                    ),
+                    icon = if (isFavorite) {
+                        R.drawable.arvex_icon_favorite_filled
                     } else {
-                        R.string.gamespace_manage_add_favorite
+                        R.drawable.arvex_icon_favorite_outline
                     },
-                ),
-                icon = if (isFavorite) {
-                    R.drawable.arvex_icon_favorite_filled
-                } else {
-                    R.drawable.arvex_icon_favorite_outline
-                },
-                tint = if (isFavorite) ArvexColors.accentText else ArvexColors.onBackground,
-                onClick = onToggleFavorite,
-                modifier = Modifier.testTag(GameSpaceManageFavoriteTestTag),
-            )
+                    tint = if (isFavorite) ArvexColors.accentText else ArvexColors.onBackground,
+                    onClick = onToggleFavorite,
+                    modifier = Modifier.testTag(GameManageFavoriteTestTag),
+                )
+            }
 
             ManagementAction(
                 label = stringResource(R.string.gamespace_manage_app_info),
                 icon = R.drawable.arvex_icon_info,
                 onClick = onAppInfo,
-                modifier = Modifier.testTag(GameSpaceManageAppInfoTestTag),
+                modifier = Modifier.testTag(GameManageAppInfoTestTag),
             )
 
             ManagementAction(
                 label = stringResource(R.string.gamespace_manage_hide),
                 icon = R.drawable.arvex_icon_visibility_off,
                 onClick = onHide,
-                modifier = Modifier.testTag(GameSpaceManageHideTestTag),
+                modifier = Modifier.testTag(GameManageHideTestTag),
             )
 
             HorizontalDivider(color = ArvexColors.outline)
@@ -225,7 +232,7 @@ internal fun GameSpaceManagementSheet(
                 icon = R.drawable.arvex_icon_delete,
                 tint = ArvexColors.error,
                 onClick = onUninstall,
-                modifier = Modifier.testTag(GameSpaceManageUninstallTestTag),
+                modifier = Modifier.testTag(GameManageUninstallTestTag),
             )
         }
     }
@@ -286,14 +293,14 @@ internal fun availabilityLabelRes(availability: GameAvailability): Int = when (a
  * removes the card from Game Space while the app stays on the phone.
  */
 @Composable
-internal fun GameSpaceHideDialog(
+fun GameHideDialog(
     game: Game,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.testTag(GameSpaceHideDialogTestTag),
+        modifier = Modifier.testTag(GameHideDialogTestTag),
         containerColor = ArvexColors.surfaceElevated,
         titleContentColor = ArvexColors.onBackground,
         textContentColor = ArvexColors.onSurfaceVariant,

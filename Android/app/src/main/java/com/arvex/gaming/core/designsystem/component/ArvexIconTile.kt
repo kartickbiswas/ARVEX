@@ -1,7 +1,7 @@
 package com.arvex.gaming.core.designsystem.component
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,7 +22,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.arvex.gaming.R
 import com.arvex.gaming.ui.theme.ARVEXTheme
-import com.arvex.gaming.ui.theme.ArvexColors
 import com.arvex.gaming.ui.theme.ArvexSpacing
 
 /**
@@ -32,23 +31,37 @@ import com.arvex.gaming.ui.theme.ArvexSpacing
  * never a visible game name (Design System §7, §8). The game name is exposed through
  * `contentDescription`, so TalkBack names the tile.
  *
- * The image is square and clipped to the approved 12 dp medium shape. There is no inner card and
- * no border, so a row of tiles stays calm. When [onClick] is set the tile is a button with the
- * minimum 48 dp target.
+ * The image is square and clipped to the approved 12 dp medium shape. There is no surface
+ * background, inner card or border behind native artwork, so a row of tiles stays calm and
+ * does not look like a double container. The fallback artwork keeps its own surface. When
+ * [onClick] is set the tile is a button with the minimum 48 dp target; [onLongClick] adds the
+ * management action and exposes it as the TalkBack long-click action with its own label.
  *
  * @param gameName accessible name of the game; also used as the announcement.
  * @param artwork decoded artwork, or `null` to show the fallback.
+ * @param onClickLabel accessible label for the tap action, for example "Open game".
+ * @param onLongClickLabel accessible label for the long-press action, for example "Manage game".
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ArvexIconTile(
     gameName: String,
     modifier: Modifier = Modifier,
     artwork: Painter? = null,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+    onLongClickLabel: String? = null,
 ) {
     val shape = RoundedCornerShape(ArvexSpacing.medium)
     val interactiveModifier = if (onClick != null) {
-        Modifier.clickable(onClick = onClick, role = Role.Button)
+        Modifier.combinedClickable(
+            onClickLabel = onClickLabel,
+            onLongClickLabel = onLongClickLabel,
+            role = Role.Button,
+            onClick = onClick,
+            onLongClick = onLongClick,
+        )
     } else {
         Modifier
     }
@@ -59,7 +72,6 @@ fun ArvexIconTile(
             .fillMaxWidth()
             .aspectRatio(1f)
             .clip(shape)
-            .background(ArvexColors.surfaceElevated)
             .then(interactiveModifier)
             .semantics { contentDescription = gameName },
     ) {

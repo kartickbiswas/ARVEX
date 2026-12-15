@@ -30,6 +30,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.arvex.gaming.core.data.game.GameIconProvider
+import com.arvex.gaming.core.data.game.GameIconStyle
 import com.arvex.gaming.core.domain.GameCandidate
 import com.arvex.gaming.core.domain.GameDiscoveryFailure
 import com.arvex.gaming.core.domain.PlatformId
@@ -39,6 +40,13 @@ import com.arvex.gaming.core.model.GameCategory
 import com.arvex.gaming.core.model.GameClassificationSource
 import com.arvex.gaming.core.model.PackageName
 import com.arvex.gaming.core.model.UserOverrideState
+import com.arvex.gaming.feature.game.GameHideDialogTestTag
+import com.arvex.gaming.feature.game.GameManageAppInfoTestTag
+import com.arvex.gaming.feature.game.GameManageFavoriteTestTag
+import com.arvex.gaming.feature.game.GameManageHideTestTag
+import com.arvex.gaming.feature.game.GameManageLaunchTestTag
+import com.arvex.gaming.feature.game.GameManageUninstallTestTag
+import com.arvex.gaming.feature.game.GameManagementSheetTestTag
 import com.arvex.gaming.navigation.ArvexWidthClass
 import com.arvex.gaming.ui.theme.ARVEXTheme
 import org.junit.Assert.assertEquals
@@ -827,8 +835,8 @@ class GameSpaceScreenTest {
 
         assertEquals(amongUs, launched)
         // One tap must never stop the user with a second confirmation or the sheet.
-        composeRule.onNodeWithTag(GameSpaceManagementSheetTestTag).assertDoesNotExist()
-        composeRule.onNodeWithTag(GameSpaceHideDialogTestTag).assertDoesNotExist()
+        composeRule.onNodeWithTag(GameManagementSheetTestTag).assertDoesNotExist()
+        composeRule.onNodeWithTag(GameHideDialogTestTag).assertDoesNotExist()
     }
 
     @Test
@@ -875,11 +883,11 @@ class GameSpaceScreenTest {
         composeRule.onNodeWithText("Android · Ready to launch").assertExists()
 
         val order = listOf(
-            GameSpaceManageLaunchTestTag,
-            GameSpaceManageFavoriteTestTag,
-            GameSpaceManageAppInfoTestTag,
-            GameSpaceManageHideTestTag,
-            GameSpaceManageUninstallTestTag,
+            GameManageLaunchTestTag,
+            GameManageFavoriteTestTag,
+            GameManageAppInfoTestTag,
+            GameManageHideTestTag,
+            GameManageUninstallTestTag,
         ).map { tag ->
             tag to composeRule.onNodeWithTag(tag).assertIsDisplayed()
                 .fetchSemanticsNode().boundsInRoot.top
@@ -905,12 +913,12 @@ class GameSpaceScreenTest {
             onRequestUninstall = { uninstalled++ },
         )
 
-        composeRule.onNodeWithTag(GameSpaceManageFavoriteTestTag).performClick()
-        composeRule.onNodeWithTag(GameSpaceManageAppInfoTestTag).performClick()
-        composeRule.onNodeWithTag(GameSpaceManageHideTestTag).performClick()
+        composeRule.onNodeWithTag(GameManageFavoriteTestTag).performClick()
+        composeRule.onNodeWithTag(GameManageAppInfoTestTag).performClick()
+        composeRule.onNodeWithTag(GameManageHideTestTag).performClick()
         composeRule.onNodeWithText("Cancel").performClick()
-        composeRule.onNodeWithTag(GameSpaceManageUninstallTestTag).performClick()
-        composeRule.onNodeWithTag(GameSpaceManageLaunchTestTag).performClick()
+        composeRule.onNodeWithTag(GameManageUninstallTestTag).performClick()
+        composeRule.onNodeWithTag(GameManageLaunchTestTag).performClick()
 
         assertEquals(1, launched)
         assertEquals(1, favorited)
@@ -924,9 +932,9 @@ class GameSpaceScreenTest {
         var hidden: Game? = null
         render(loaded(amongUs), managementGame = amongUs, onHide = { hidden = it })
 
-        composeRule.onNodeWithTag(GameSpaceManageHideTestTag).performClick()
+        composeRule.onNodeWithTag(GameManageHideTestTag).performClick()
 
-        composeRule.onNodeWithTag(GameSpaceHideDialogTestTag).assertExists()
+        composeRule.onNodeWithTag(GameHideDialogTestTag).assertExists()
         composeRule.onNodeWithText("Hide Among Us?").assertIsDisplayed()
         composeRule.onNodeWithText(
             "This removes the game from Game Space but does not uninstall it. " +
@@ -936,9 +944,9 @@ class GameSpaceScreenTest {
         // Cancelling changes nothing.
         composeRule.onNodeWithText("Cancel").performClick()
         assertEquals(null, hidden)
-        composeRule.onNodeWithTag(GameSpaceHideDialogTestTag).assertDoesNotExist()
+        composeRule.onNodeWithTag(GameHideDialogTestTag).assertDoesNotExist()
 
-        composeRule.onNodeWithTag(GameSpaceManageHideTestTag).performClick()
+        composeRule.onNodeWithTag(GameManageHideTestTag).performClick()
         composeRule.onNodeWithText("Hide").performClick()
         assertEquals(amongUs, hidden)
     }
@@ -951,7 +959,7 @@ class GameSpaceScreenTest {
 
         composeRule.onNodeWithText("Android · Disabled on this phone").assertExists()
         // Launch stays offered: Android may have changed since the last scan.
-        composeRule.onNodeWithTag(GameSpaceManageLaunchTestTag).assertIsDisplayed()
+        composeRule.onNodeWithTag(GameManageLaunchTestTag).assertIsDisplayed()
     }
 
     @Test
@@ -969,7 +977,7 @@ class GameSpaceScreenTest {
 
         composeRule.onAllNodesWithText("Among Us").assertCountEquals(2)
         // The action list scrolls, so the last action stays reachable in a short window.
-        composeRule.onNodeWithTag(GameSpaceManageUninstallTestTag).performScrollTo().performClick()
+        composeRule.onNodeWithTag(GameManageUninstallTestTag).performScrollTo().performClick()
 
         assertEquals(1, uninstalled)
     }
@@ -1002,8 +1010,8 @@ class GameSpaceScreenTest {
     fun a_closed_sheet_renders_no_management_actions() {
         render(loaded(amongUs), managementGame = null)
 
-        composeRule.onNodeWithTag(GameSpaceManagementSheetTestTag).assertDoesNotExist()
-        composeRule.onNodeWithTag(GameSpaceManageLaunchTestTag).assertDoesNotExist()
+        composeRule.onNodeWithTag(GameManagementSheetTestTag).assertDoesNotExist()
+        composeRule.onNodeWithTag(GameManageLaunchTestTag).assertDoesNotExist()
     }
 
     // --- helpers ---------------------------------------------------------------------------
@@ -1083,7 +1091,10 @@ class GameSpaceScreenTest {
     )
 
     private class FakeIconProvider(private val bitmap: Bitmap?) : GameIconProvider {
-        override suspend fun icon(packageName: PackageName): Bitmap? = bitmap
+        override suspend fun icon(
+            packageName: PackageName,
+            style: GameIconStyle,
+        ): Bitmap? = bitmap
     }
 
     private companion object {
