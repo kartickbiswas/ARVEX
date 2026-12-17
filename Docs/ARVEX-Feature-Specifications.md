@@ -194,14 +194,34 @@ the “Recently launched” sort; Home's Recently Played consumes it (Task 2.2, 
 
 ## 4. Onboarding and permission management
 
-**Status:** Approved planned. Not started.
+**Status:** Implemented and device-verified 2026-12-15 (Task 2.3B–G). Task 2.3H refinement
+applied and device-verified 2026-12-16 (296 unit tests, 210 instrumented tests, 0 failures;
+lint 0 errors / 18 warnings). Task 2.3 is complete; committed locally (not pushed). ADR 0011
+records the decisions; 2.3H screenshots in
+`verification screenshots excluded from public history/` (2.3G set kept in
+`verification screenshots excluded from public history/`; 2.3F set in `verification screenshots excluded from public history/`).
+
+Onboarding has up to four steps and runs outside the five-destination shell on fresh installs
+only. Upgraders with existing local data skip it and get the completion flag written. Every step
+is skippable and no step blocks reaching Home. Visible steps come from real state
+(`onboardingVisibleSteps`): Optional setup appears only when at least one permission row is
+actionable (a feature needs it and the live state is `NotGranted`). Production has no actionable
+permission yet, so it runs three visible steps — Welcome → Getting ready → Ready. When a future
+feature supplies actionable permissions, the same code runs all four. Back/forward navigation and
+step progress (`onboardingStepProgress`, `Step X of Y`, `ProgressBarRangeInfo`) follow the visible
+steps; no step index or segment count is hardcoded.
 
 ### Stage A — Welcome
 
-- ARVEX introduction and a short explanation of the core features.
-- No mandatory account for local gaming.
+- ARVEX brand lockup and “Beyond Games”, three feature rows with the approved descriptions
+  (Game Space: “Your personal game library.”; Performance Center: “Monitor your device's
+  performance.”; Game Bar: “Quick tools while you play.”). Performance Center and Game Bar carry
+  a `Coming soon` pill so unavailable features are not implied to work.
+- Offline/no-account note: “Works offline. No account needed.”
+- Content is centered in portrait and split into two columns on wide, short windows with a normal
+  font scale.
 
-### Stage B — Permission setup
+### Stage B — Permission setup (implemented)
 
 | Option | Purpose | If declined |
 | --- | --- | --- |
@@ -211,6 +231,28 @@ the “Recently launched” sort; Home's Recently Played consumes it (Task 2.2, 
 | Shizuku (advanced) | Optional privileged capabilities | Advanced tools stay unavailable; ARVEX still works |
 | Battery optimization exemption | Only where a justified feature needs it | That feature may stop when the system restricts it |
 
+Implemented behavior:
+
+- Usage Access is read through AppOps (`OPSTR_GET_USAGE_STATS`, permission-check fallback on
+  `MODE_DEFAULT`); overlay through `Settings.canDrawOverlays()`; notifications through the API 33+
+  runtime permission, reported as “Not on this Android version” below API 33 — never guessed.
+- In the final 2.3G onboarding UI, each card has the approved description and an honest pill:
+  Usage Access (“Detect games you play outside ARVEX.”), Display over other apps (“Access the
+  floating Game Bar while gaming.”) and Notifications (“Stay informed when gaming tools are
+  active.”) show `Setup later`; Advanced device tools (“Unlock additional capabilities on
+  supported devices.”) shows `Coming soon`. There are no grant buttons or Settings links in
+  onboarding, so no implied action exists.
+- The live status reads (AppOps, `canDrawOverlays()`, API 33+ notifications) and guarded Settings
+  deep links remain in code and are re-read on every resume for the future Tools screen. Nothing
+  is persisted. Task 2.3 declares neither `PACKAGE_USAGE_STATS` nor `SYSTEM_ALERT_WINDOW`.
+- In 2.3H the optional-setup step is hidden in production because no permission is actionable;
+  the cards, live reads and guarded Settings links remain for future features and are tested with
+  injected actionable permissions (4-screen flow).
+- The step bar has only back and one bar per visible step after Welcome (two bars in the
+  production three-screen flow, three when optional setup is shown). The bottom row has one
+  `Skip for now` text action and one `Continue` primary button; both proceed. Every option is
+  skippable.
+
 - Every option is skippable.
 - Each option explains why it is needed and what becomes unavailable.
 - Status is re-checked when the user returns from system settings.
@@ -219,12 +261,61 @@ the “Recently launched” sort; Home's Recently Played consumes it (Task 2.2, 
 - No microphone, camera, screen capture, or broad storage access during onboarding.
 - Additional access is requested later, in context, when its feature is activated.
 
-### Stage C — Device preparation
+### Stage C — Device preparation (implemented)
 
-- Detect supported device capabilities.
-- Discover installed games.
-- Initialize local preferences.
-- Open Home.
+- Subtitle: “Preparing your game library and checking device compatibility.”
+- Real first reads through the shared repositories: preferences and launch history, installed-game
+  discovery, and one device snapshot reported as “N of 6 readings available”. No percentage, no
+  fabricated delays.
+- Zero games found is a real, worded result, distinct from a failed scan. A failed or unavailable
+  row shows a warning icon and never a success check; success indicators are small outlined
+  24 dp marks.
+- `Skip` appears only while a read is running; after completion only `Continue` appears.
+- A device check that answers with some readings unavailable is `PrepStepState.Partial`: the row
+  shows a warning icon, never a success check.
+
+### Stage D — Ready (implemented)
+
+- Completion badge, heading “You're ready to play”. Subtitle is “Your game library is ready.”
+  only when discovery succeeded; failed or skipped scans show an honest alternative.
+- Summary card shows the real game count, library setup status, and device check status. Each row
+  shows a success check only when it truly succeeded, otherwise a warning icon. The device row is
+  a success only when all six readings are available (and the total is above zero); a partial
+  check shows a warning tag with “N of M readings available”, so success never implies every
+  reading is supported.
+- Discovered games use the shared Home icon tile component (up to five, plus a remainder pill).
+- One concise note: “You can manage optional features in Tools.” Repeated permission paragraphs
+  are gone. `Enter ARVEX` writes the completion flag once and enters Home.
+
+### Adaptive layout and accessibility (2.3G)
+
+- Onboarding passes `WindowInsets.safeDrawing` to `ArvexScreenScaffold`, so nothing overlaps the
+  status bar, cutout, navigation bar or gesture indicator; the edge-to-edge background is kept.
+- Two columns (left: brand/heading/intro; right: cards/setup/results) when width >= 600 dp,
+  height >= 320 dp and font scale <= 1.3; otherwise one scrollable column. Actions stay in a fixed
+  bottom bar (width <= 480 dp, end-aligned in two columns). Touch targets are at least 48 dp.
+- Checked in portrait and landscape at normal and 200% font scale.
+
+### Final refinement (2.3H)
+
+- Welcome logo is 64 dp (was 48 dp, +33%); proportions and artwork are kept. Content is centered
+  instead of padded with fixed spacers, reducing the excess empty space.
+- Short landscape windows keep two columns and use `onboardingUsesCompactLayout(height)`
+  (height < 420 dp): less decorative spacing and card padding, compact feature cards, a 56 dp
+  Ready badge, and shelf tiles from `onboardingShelfTileSize(height)` (height × 0.16, clamped to
+  48–76 dp). The 480 dp action cap, fixed action bar, scrolling, ≥ 48 dp targets and all text
+  sizes are kept.
+- Progress semantics expose the real visible position: `Step X of Y` and `ProgressBarRangeInfo`.
+- Count strings are Android plurals read with `pluralStringResource` (no suppression).
+- Verified on the Nothing A069 (portrait/landscape, normal/200% font); 12 screenshots in
+  `verification screenshots excluded from public history/`. TalkBack traversal was not verified.
+- Remaining limitations: TalkBack traversal was not verified (the service was enabled and bound,
+  but injected input did not move accessibility focus; semantics are covered by tests and
+  `uiautomator dump`); the Xiaomi 2201117PI (API 33) could not run instrumentation (MIUI blocks
+  streamed adb installs and killed the test process), so the final checks used the Nothing A069
+  (API 37); the API < 33 notifications branch is unit-tested only; no permission is declared, so
+  no physical grant round trip exists; existing users with no favorites, overrides or history see
+  onboarding once; two pre-existing Game Space plural lint warnings remain.
 
 ### Acceptance criteria
 

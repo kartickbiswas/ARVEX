@@ -1060,13 +1060,33 @@ available until its task is complete and verified.
 
 ### 18.3 Onboarding and permission management
 
-- Three stages: welcome, permission setup, device preparation.
-- Every optional permission is skippable, with an explanation of the feature that becomes
-  unavailable.
-- Usage Access, display over other apps and notifications are requested in context.
-- Status is re-checked on return from system settings.
-- Package visibility stays a manifest `<queries>` configuration, not a runtime permission.
-- No microphone, camera, screen capture or broad storage request during onboarding.
+Implemented in Task 2.3 (ADR 0011). Onboarding is a ViewModel-stepped feature in
+`feature/onboarding/` that runs outside the five-destination shell on fresh installs only; the
+shell NavHost is unchanged. Completion lives in a dedicated `onboarding` DataStore file (flag +
+timestamp only). Upgraders with existing local data are completed on first read. Permission
+states are never persisted: `AndroidPermissionStatusSource` reads them live (AppOps for Usage
+Access, `Settings.canDrawOverlays()` for overlay, the API 33+ runtime permission for
+notifications) and the UI re-reads on every resume. Neither `PACKAGE_USAGE_STATS` nor
+`SYSTEM_ALERT_WINDOW` is declared yet.
+
+Onboarding renders outside the shell Scaffold, so it applies its own window insets:
+`OnboardingScreen` passes `WindowInsets.safeDrawing` to `ArvexScreenScaffold` (applied once,
+background still full-window) and uses a fixed bottom action bar below a scrollable content area.
+When width >= 600 dp, height >= 320 dp and font scale <= 1.3 it splits into two columns
+(`OnboardingLayout.kt`); portrait and large font scales use one scrollable column. The Ready
+subtitle and summary status rows are derived from real preparation results; optional setup cards
+show `Setup later` / `Coming soon` pills and offer no grant buttons.
+
+The step list is not hardcoded (2.3H): `onboardingVisibleSteps(permissions)` includes Optional
+setup only when at least one permission row is `actionable` (its kind is in the ViewModel's
+`actionablePermissions`, default empty, and the live state is `NotGranted`). Production therefore
+runs Welcome → Getting ready → Ready, and the same code runs all four steps when a future feature
+provides actionable permissions. Navigation uses adjacent visible steps (`nextStep` /
+`previousStep`), and the step bar uses `onboardingStepProgress` (bar index, bar count) with
+`Step X of Y` and `ProgressBarRangeInfo` semantics. Short windows (height < 420 dp) use compact
+spacing, a 56 dp Ready badge and shelf tiles from `onboardingShelfTileSize`. Partial device
+readings are `PrepStepState.Partial` and never show a Ready success. Onboarding count strings are
+Android plurals read with `pluralStringResource`.
 
 ### 18.4 Game Activity Tracking
 

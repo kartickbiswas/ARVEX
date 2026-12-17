@@ -20,6 +20,9 @@ import com.arvex.gaming.core.data.featured.BundledFeaturedCatalog
 import com.arvex.gaming.core.data.performance.AndroidDevicePerformanceRepository
 import com.arvex.gaming.core.data.platform.AndroidPlatformIntegration
 import com.arvex.gaming.core.data.platform.DefaultGamePlatformRegistry
+import com.arvex.gaming.core.data.onboarding.AndroidPermissionStatusSource
+import com.arvex.gaming.core.data.onboarding.DataStoreOnboardingRepository
+import com.arvex.gaming.core.data.onboarding.onboardingDataStore
 import com.arvex.gaming.core.data.suggested.CuratedSuggestedGameCatalog
 import com.arvex.gaming.core.domain.ActivityRecordingGameLauncher
 import com.arvex.gaming.core.domain.DevicePerformanceRepository
@@ -35,9 +38,15 @@ import com.arvex.gaming.core.domain.GamePlatformRegistry
 import com.arvex.gaming.core.domain.InstalledGameDiscovery
 import com.arvex.gaming.core.domain.SuggestedGameCatalog
 import com.arvex.gaming.core.domain.UserGameOverridesRepository
+import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+
+/** Provides the one [AppContainer] to Compose routes without another Activity lookup. */
+val LocalAppContainer = staticCompositionLocalOf<AppContainer> {
+    error("AppContainer is not provided")
+}
 
 /**
  * Manual dependency container, created once by [ArvexApplication].
@@ -167,7 +176,20 @@ class AppContainer(context: Context) {
         register(AndroidPlatformIntegration(gameLibrary))
     }
 
-    private companion object {
+    /**
+     * Onboarding completion flag in its own DataStore file.
+     *
+     * Only the flag lives here. Permission states stay live Android reads (see [permissionStatuses])
+     * and are never persisted, so a revoked grant is seen correctly on the next check.
+     */
+    val onboarding: com.arvex.gaming.core.domain.OnboardingRepository =
+        DataStoreOnboardingRepository(appContext.onboardingDataStore)
+
+    /** Live reads of optional Android access for onboarding. It declares and requests nothing. */
+    val permissionStatuses: com.arvex.gaming.core.domain.PermissionStatusSource =
+        AndroidPermissionStatusSource(appContext)
+
+    companion object {
         const val TAG = "ARVEX"
     }
 }

@@ -344,7 +344,7 @@ permission before its spike is reviewed.
 
 Task 1.8K is **complete and approved** (2026-12-13). Task 2.1 is **complete and approved** (2026-12-13).
 
-Task 2.2, including 2.2A, 2.2B and 2.2C, is **complete and approved for MVP** (2026-12-15). Task 2.3 is the next pending task.
+Task 2.2, including 2.2A, 2.2B and 2.2C, is **complete and approved for MVP** (2026-12-15). Task 2.3 is **complete** (2026-12-16). Task 2.4 is next.
 The items below it are **approved planned** unless marked.
 
 ### Task 1.8K — Game launching and management (completed, approved 2026-12-13)
@@ -476,19 +476,76 @@ Screenshots: `C:/Users/MrKartick/AppData/Local/Temp/arvex_2.2c/review/` and
   section spacing; the performance card count follows width and font scale, not orientation.
 - The bottom bar is purpose-built: at 200% font the widest label is measured at its true scaled size; if it does not fit on one line in one item, the whole bar goes icon-only with all five destinations aligned and full names in the accessible name, so "Game Space" never truncates. Text is never shrunk and font scaling is never disabled.
 
-### Task 2.3 — Onboarding and centralized permission management (next pending task)
+### Task 2.3 — Onboarding and centralized permission management (complete)
 
-Three stages, all optional permissions skippable:
+**Status:** **Complete** 2026-12-16 — committed locally as
+`feat(onboarding): implement adaptive first-run experience`; not pushed. Task 2.4 not started.
+ADR 0011 records the architecture. 2.3G checks: 289 unit tests, 208
+instrumented tests, 0 failures; lint 0 errors / 22 warnings; debug build and install on Nothing
+A069; 16 screenshots (4 screens × portrait, landscape, portrait 200%, landscape 200%) reviewed.
+Screenshots: `verification screenshots excluded from public history/` (2.3F set kept in
+`verification screenshots excluded from public history/`).
+2.3H refinement (2026-12-16): 296 unit tests pass; 210 instrumented tests pass, 0 failures
+(208 after 2.3G); lint 0 errors / 18 warnings (the four onboarding plural warnings resolved);
+debug build passes; device-verified on Nothing A069 (Android 17 / API 37): 3-screen production
+flow Welcome → Getting ready → Ready → Home, completion persistence and relaunch, back
+navigation, landscape normal two-column fit, 200% font portrait and landscape scrolling; 12
+screenshots in `verification screenshots excluded from public history/`. TalkBack traversal was not
+verified (service enabled, but injected input did not move accessibility focus).
 
-- **A — Welcome:** product introduction, core features, no mandatory account for local gaming.
-- **B — Permission setup:** Usage Access (game detection and activity), display over other apps
-  (Game Bar), notifications (service controls). Advanced: optional Shizuku authorization, battery
-  optimization exemption only where justified.
-- **C — Device preparation:** capability detection, game discovery, local preferences, open Home.
-- Explain each permission and the feature that becomes unavailable if it is declined.
-- Re-check real permission status on return from system settings.
-- Package visibility stays a manifest configuration, not a runtime permission.
-- Never request microphone, camera, screen capture, or broad storage during onboarding.
+Subtasks, each with tests before the next:
+
+- **2.3B — Persistence:** dedicated `onboarding` DataStore file holding only the completion flag
+  and its timestamp. Upgraders with existing local data (favorites, overrides, launch history) are
+  completed immediately on first read; a failed read never marks anyone complete. `ArvexRoot`
+  gates before the shell: onboarding is a ViewModel-stepped feature outside the five-destination
+  NavHost, and finishing swaps the first composition for Home. The gate reads the flag directly
+  (`.first()`), not the collected state.
+- **2.3C — Welcome:** existing ARVEX brand lockup, “Beyond Games” tagline, three honest feature
+  rows (Game Space, Performance Center, Game Bar), offline/no-account note, crimson pill primary.
+  Step bars come from the approved reference; the screen scrolls in landscape and at 200% font.
+- **2.3D — Permission Setup:** live reads only — Usage Access via AppOps (permission-check fallback
+  on `MODE_DEFAULT`), overlay via `Settings.canDrawOverlays()`, notifications via the API 33+
+  runtime permission (`Unsupported` below). Settings deep links open only when Android resolves
+  them; notifications never opens Settings during onboarding. States are worded, re-read on every
+  resume, and setup stays skippable. No permission is declared in Task 2.3.
+- **2.3E — Device Preparation:** real first reads through shared repositories — preferences,
+  history, installed-game discovery, one device snapshot (“N of 6 readings available”). No fake
+  percentage; zero games is a real result distinct from a failed scan. Ready shows real discovered
+  icons (full-bleed renderer), up to five plus a remainder pill.
+- **2.3F — Verification:** unit + instrumented tests, physical-device flow (fresh install →
+  permissions with real states → preparation → Ready with real icons → Enter → Home; relaunch
+  skips onboarding), landscape and 200% font captures, ADR 0011, and this update.
+- **2.3G — Final UI/UX refinement (owner review):** fixed system-bar overlap at its root
+  (onboarding now passes `WindowInsets.safeDrawing` to `ArvexScreenScaffold`), added a genuine
+  two-column landscape layout with single-column fallback (`OnboardingLayout.kt`), and corrected
+  every owner point: Welcome copy/availability pills and vertical balance; optional setup cards
+  with `Setup later`/`Coming soon` pills and no grant actions; exact Preparation subtitle, Skip
+  only while running, Continue after completion, restrained indicators and no false success;
+  Ready subtitle only when discovery succeeded, real status rows with warning icons, shared
+  `ArvexIconTile` shelf, exact Tools note; accessibility targets and scroll areas across all four
+  configurations; 8 new unit tests and 6 new screen tests; 16 device screenshots and Unslop
+  audit. Report: `Docs/superpowers/specs/2026-12-15-onboarding-2.3g-refinement-report.md`.
+- **2.3H — Final onboarding refinement (owner review of 2.3G):** conditional optional setup —
+  visible steps derived from actionable permissions (`onboardingVisibleSteps`), production runs
+  Welcome → Getting ready → Ready, future permissions restore the 4-screen flow; visible-step back /
+  forward and progress (`onboardingStepProgress`, `Step X of Y`, `ProgressBarRangeInfo`); Welcome
+  logo 48 → 64 dp with centered balance; compact short-window landscape (`onboardingUsesCompactLayout`,
+  56 dp Ready badge, `onboardingShelfTileSize` 48–76 dp); partial device readings stay a warning
+  (`PrepStepState.Partial`, Ready device row success only when all readings are available);
+  four onboarding count strings converted to Android plurals (`pluralStringResource`); +7 unit
+  tests. Report: `Docs/superpowers/specs/2026-12-16-onboarding-2.3h-refinement-report.md`.
+
+Still open by design: permissions are explained during onboarding but the features that consume
+them (usage-based views, floating Game Bar, notifications) arrive later and ask in context; Tools
+later reuses the same live status source. Known limits: final verification is single-device
+(Nothing A069, Android 17 / API 37); the Xiaomi 2201117PI (Android 13 / API 33) could not run
+instrumentation (MIUI blocks streamed adb installs and killed the test process), so it was not
+used for the final checks; the API < 33 notifications branch is unit-tested only; TalkBack
+traversal was not verified (service enabled and bound, but injected input did not move
+accessibility focus; semantics are covered by tests and `uiautomator dump`); existing users with
+no favorites, overrides or history cannot be detected and see onboarding once; no permission is
+declared, so no physical system-grant round trip was claimed.
 
 ### Task 2.4 — Device capability detection and privileged access foundation
 

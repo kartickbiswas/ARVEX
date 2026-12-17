@@ -232,4 +232,79 @@
     <string name="preview_empty_title">No games yet</string>
     <string name="preview_empty_message">Games appear here after you add or play one.</string>
     <string name="preview_empty_action">How games appear</string>
+
+    <!-- Onboarding (Task 2.3G). Four steps: welcome, optional setup, device preparation and a
+         ready summary. Nothing here is required. Optional features are not implemented yet, so
+         the setup cards state that honestly instead of offering a grant button. Counts and
+         statuses always come from real reads; no progress percentage exists. -->
+    <string name="onboarding_tagline">Beyond Games</string>
+    <string name="onboarding_welcome_subtitle">Your games, performance and gaming experience. All in one place.</string>
+    <string name="onboarding_feature_gamespace_title">Game Space</string>
+    <string name="onboarding_feature_gamespace_subtitle">Your personal game library.</string>
+    <string name="onboarding_feature_performance_title">Performance Center</string>
+    <string name="onboarding_feature_performance_subtitle">Monitor your device\'s performance.</string>
+    <string name="onboarding_feature_gamebar_title">Game Bar</string>
+    <string name="onboarding_feature_gamebar_subtitle">Quick tools while you play.</string>
+    <string name="onboarding_feature_coming_soon">Coming soon</string>
+    <string name="onboarding_offline_note">Works offline. No account needed.</string>
+    <string name="onboarding_get_started">Get Started</string>
+    <string name="onboarding_back">Back</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_step_of">Step %1$d of %2$d</string>
+
+    <string name="onboarding_permissions_title">Optional setup</string>
+    <string name="onboarding_permissions_subtitle">ARVEX works without these. You can set them up later when features are ready.</string>
+    <string name="onboarding_usage_title">Usage Access</string>
+    <string name="onboarding_usage_subtitle">Detect games you play outside ARVEX.</string>
+    <string name="onboarding_overlay_title">Display over other apps</string>
+    <string name="onboarding_overlay_subtitle">Access the floating Game Bar while gaming.</string>
+    <string name="onboarding_notifications_title">Notifications</string>
+    <string name="onboarding_notifications_subtitle">Stay informed when gaming tools are active.</string>
+    <string name="onboarding_shizuku_title">Advanced device tools</string>
+    <string name="onboarding_shizuku_subtitle">Unlock additional capabilities on supported devices.</string>
+    <string name="onboarding_permission_setup_later">Setup later</string>
+    <string name="onboarding_permission_coming_soon">Coming soon</string>
+    <string name="onboarding_skip_for_now">Skip for now</string>
+
+    <string name="onboarding_preparation_title">Getting ready</string>
+    <string name="onboarding_preparation_subtitle">Preparing your game library and checking device compatibility.</string>
+    <string name="onboarding_prep_preferences">Preferences loaded</string>
+    <string name="onboarding_prep_history">Launch history loaded</string>
+    <string name="onboarding_prep_games">Scanning installed games</string>
+    <plurals name="onboarding_prep_games_done">
+        <item quantity="one">%1$d game found</item>
+        <item quantity="other">%1$d games found</item>
+    </plurals>
+    <string name="onboarding_prep_games_zero">0 games found yet</string>
+    <string name="onboarding_prep_games_failed">Game scan could not finish on this device</string>
+    <string name="onboarding_prep_device">Checking device capabilities</string>
+    <plurals name="onboarding_prep_device_done">
+        <item quantity="one">%1$d of %2$d device reading available</item>
+        <item quantity="other">%1$d of %2$d device readings available</item>
+    </plurals>
+    <string name="onboarding_prep_unavailable">Could not be read on this device</string>
+
+    <string name="onboarding_ready_title">You\'re ready to play</string>
+    <string name="onboarding_ready_subtitle">Your game library is ready.</string>
+    <string name="onboarding_ready_subtitle_not_ready">Your game library could not be checked yet.</string>
+    <string name="onboarding_ready_subtitle_skipped">Game scan skipped. Home will scan when it opens.</string>
+    <plurals name="onboarding_ready_games_found">
+        <item quantity="one">%1$d game found</item>
+        <item quantity="other">%1$d games found</item>
+    </plurals>
+    <string name="onboarding_ready_games_zero">No games found yet. Add them in Game Space.</string>
+    <string name="onboarding_ready_games_failed">Game scan could not finish. Home will scan again.</string>
+    <string name="onboarding_ready_games_skipped">Game scan skipped. Home will scan when it opens.</string>
+    <string name="onboarding_ready_library_ok">Library setup complete</string>
+    <string name="onboarding_ready_library_failed">Library setup could not finish. Home will try again.</string>
+    <plurals name="onboarding_ready_device">
+        <item quantity="one">Device check: %1$d of %2$d reading available</item>
+        <item quantity="other">Device check: %1$d of %2$d readings available</item>
+    </plurals>
+    <string name="onboarding_ready_device_unknown">Device compatibility was not checked</string>
+    <string name="onboarding_discovered_title">Discovered games</string>
+    <string name="onboarding_more_games">+%1$d</string>
+    <string name="onboarding_ready_optional_note">You can manage optional features in Tools.</string>
+    <string name="onboarding_enter">Enter ARVEX</string>
 </resources>
