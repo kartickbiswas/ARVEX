@@ -549,6 +549,18 @@ declared, so no physical system-grant round trip was claimed.
 
 ### Task 2.4 — Device capability detection and privileged access foundation
 
+- **2.4A — Research and feasibility (complete, 2026-12-17):** research spec at
+  `Docs/superpowers/specs/2026-12-17-task-2.4a-device-capability-privileged-access-research.md`.
+- **2.4B — Research corrections and feasibility spikes (complete, 2026-12-17):** report at
+  `Docs/superpowers/specs/2026-12-17-task-2.4b-research-corrections-feasibility.md`. Read-only ADB
+  shell spikes on Nothing A069; no production code changes.
+- **2.4C — Standard device information provider (complete, 2026-12-17):** implemented
+  `DeviceInfo`/`DeviceInfoProvider`/`AndroidDeviceInfoProvider` with EGL GPU identification,
+  in-memory caching, and application-level verification on Nothing A069. Report at
+  `Docs/superpowers/specs/2026-12-17-task-2.4c-standard-device-information-provider.md`.
+  ADR 0012 records the decision. No Shizuku, no new permissions, no manifest changes.
+- 2.4D onward (capability registry, permission coordinator, Shizuku, OEM compatibility, access
+  management UI, integration) remain approved planned and are not started.
 - A shared capability model feeds Portal, Tools, Performance Center, and the availability system.
 - Introduce the shared Privileged Access Manager (Shizuku):
   - optional; ARVEX works without it;

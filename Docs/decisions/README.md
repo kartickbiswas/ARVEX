@@ -46,3 +46,5 @@ implementation details stay explicit in the record.
 | 0008 | Navigation strategy | Accepted (direction only; library/version unresolved) |
 | 0009 | Home data integration and four-section structure | Accepted (implementation complete and approved for MVP, 2026-12-15); Home structure and metric set superseded by ADR 0010 |
 | 0010 | Featured banner, revised Home structure, and capability-aware performance metrics | Accepted (direction approved 2026-12-14; production UI not started) |
+| 0011 | Onboarding first-run experience | Accepted (Task 2.3) |
+| 0012 | Standard device information provider | Accepted (Task 2.4C) |

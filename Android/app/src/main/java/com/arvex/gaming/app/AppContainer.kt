@@ -20,7 +20,9 @@ import com.arvex.gaming.core.data.featured.BundledFeaturedCatalog
 import com.arvex.gaming.core.data.performance.AndroidDevicePerformanceRepository
 import com.arvex.gaming.core.data.platform.AndroidPlatformIntegration
 import com.arvex.gaming.core.data.platform.DefaultGamePlatformRegistry
+import com.arvex.gaming.core.data.capability.AndroidDeviceInfoProvider
 import com.arvex.gaming.core.data.onboarding.AndroidPermissionStatusSource
+import com.arvex.gaming.core.domain.capability.DeviceInfoProvider
 import com.arvex.gaming.core.data.onboarding.DataStoreOnboardingRepository
 import com.arvex.gaming.core.data.onboarding.onboardingDataStore
 import com.arvex.gaming.core.data.suggested.CuratedSuggestedGameCatalog
@@ -142,6 +144,9 @@ class AppContainer(context: Context) {
      * A per-screen guard would let a rapid screen switch dispatch the same game twice, so the
      * in-flight check and the short post-dispatch window live here instead of in a ViewModel.
      */
+    /** Static device information provider. Cached in memory; no background polling. */
+    val deviceInfo: DeviceInfoProvider = AndroidDeviceInfoProvider(appContext)
+
     val gameLaunchCoordinator: GameLaunchCoordinator = GameLaunchCoordinator(gameLauncher)
 
     /**
