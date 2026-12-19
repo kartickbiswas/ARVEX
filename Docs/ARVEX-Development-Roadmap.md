@@ -27,7 +27,7 @@ compatibility flag is temporary; verification is single-device; and the intermit
 test failure's exact cause remains unconfirmed (pre-existing, file unchanged, passes alone and in
 clean full reruns).
 No delivery dates are committed.
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-19
 
 Phases are ordered by dependency, not by calendar. A phase may overlap the next only when it does
 not create rework. Game Space, Performance Center and Game Bar remain mandatory V1 modules; they
@@ -577,7 +577,30 @@ declared, so no physical system-grant round trip was claimed.
   connected suite 231 tests pass with 0 failures, lint 0 errors and 20 warnings, debug assembly
   passes, all 24 capability states and performance samples captured. Report:
   `Docs/superpowers/specs/2026-12-18-task-2.4d1-capability-registry-finalization.md`.
-- 2.4E onward (permission coordinator, Shizuku, OEM compatibility, access management UI,
+- **2.4E — Shared permission manager (complete, 2026-12-19; locally committed as
+  `feat(permission): implement shared permission manager`):**
+  pure-Kotlin permission domain (`PermissionId`, descriptor/catalog, typed state/reason/evidence,
+  snapshot, manager, request plan/outcome), read-only `AndroidPermissionStatusProvider` over
+  an API probe, `DefaultPermissionManager` with live reads, no persisted grants, coalesced
+  lifecycle refresh, versioned stale rejection, independent failures, cancellation safety and a
+  single request slot that releases on every outcome and ignores stale/duplicate completions,
+  pure `PermissionRequestPlanner`, resolved Settings intents with a distinguishable app-details
+  fallback (Android 11+ overlay navigation is not package-scoped), `AppContainer.permissionManager`,
+  `MainActivity.onResume` refresh, and onboarding migrated to the shared manager through
+  `PermissionManagerStatusSource` (old status reader deleted). Five catalog entries: Usage Access,
+  overlay, `POST_NOTIFICATIONS`, app-wide notifications and battery optimization exemption. No
+  manifest permission or dependency was added; request plans are unavailable or deferred until a
+  feature exists. Report:
+  `Docs/superpowers/specs/2026-12-19-task-2.4e-shared-permission-manager.md`. ADR 0014 records the
+  decision. Final verification on Nothing A069 (API 37): 413 unit tests pass (0 failures/errors/
+  skipped), 237 connected tests pass, lint 0 errors / 20 warnings, debug assembly passes,
+  `git diff --check` and `git fsck --full` pass. Temporary device probe: construction median 27 µs
+  (0 reads), first full refresh 8.796 ms, targeted refresh 2.543 ms, concurrent refresh 7.384 ms,
+  coalesced resume refresh 5.006 ms (medians; elapsed-time only). Limits: API 29–32 physical
+  verification not performed; non-Nothing OEM behavior not verified; actual permission
+  grant/revocation flows deferred; no production permission-request UI; no privileged-access
+  integration.
+- 2.4F onward (Shizuku privileged access manager, OEM compatibility, access management UI,
   integration) remain approved planned and are not started.
 - A shared capability model feeds Portal, Tools, Performance Center, and the availability system.
 - Introduce the shared Privileged Access Manager (Shizuku):

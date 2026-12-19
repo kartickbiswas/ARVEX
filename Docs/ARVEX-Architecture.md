@@ -9,7 +9,7 @@ Android game launching and management are implemented. Task 1.8K is complete and
 modules (onboarding, Portal, Store, Performance
 Center, Game Bar, availability system, Module Manager) are approved direction only and are not
 started. Some exact technical choices remain unresolved and are marked below.
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-19
 
 ## 1. Scope
 
@@ -309,6 +309,97 @@ AppContainer
   unit tests pass, 231 connected tests pass, lint 0 errors, debug assembly passes.
 - **Limits:** API 29/30, non-Adreno GPU and non-Nothing OEM verification are not run; no
   privileged metrics are implemented; no automatic invalidation listeners exist yet.
+
+### 7.2 Shared permission manager (Task 2.4E, implemented and verified 2026-12-19)
+
+ADR 0014 adds a separate application-scoped permission source; hardware support, permission
+authorization, privileged access, feature readiness and metric readings stay independent:
+
+```text
+AppContainer
+  |-- permissionManager: PermissionManager = DefaultPermissionManager(
+  |       provider = AndroidPermissionStatusProvider(AndroidContextPermissionProbe),
+  |       planner = PermissionRequestPlanner(apiLevel, manifestDeclarations, settingsResolver),
+  |       scope = applicationScope)
+  `-- permissionStatuses = PermissionManagerStatusSource(permissionManager)  // onboarding adapter
+```
+
+- **Domain (`core/domain/permission/`)**: `PermissionId` (five verified accesses: Usage Access,
+  overlay, `POST_NOTIFICATIONS`, app-wide notifications, battery optimization exemption),
+  `PermissionDescriptor`/`PermissionCatalog` (access mechanism, purpose, minimum API level,
+  required manifest permission, detection source, request mechanism, request-enabled flag, optional
+  flag, OEM limits), typed `PermissionState` (`Granted`, `NotGranted`, `Denied`, `Restricted`,
+  `NotRequired`, `Unsupported`, `Unknown`), typed `PermissionReason`, monotonic `PermissionEvidence`,
+  immutable `PermissionSnapshot`, `PermissionStatusProvider`, `PermissionManager`,
+  `PermissionRequestPlan` and `PermissionRequestOutcome`. No Android types cross the domain.
+- **Detection (`AndroidPermissionStatusProvider` + `PermissionPlatformProbe`)**: Usage Access via
+  AppOps `OPSTR_GET_USAGE_STATS` with `MODE_DEFAULT` permission fallback and Unknown for ambiguous
+  modes; overlay via `Settings.canDrawOverlays`; runtime notifications checked only on API 33+
+  and `NotRequired` below; app-wide notifications via `NotificationManager.areNotificationsEnabled`;
+  battery exemption via `PowerManager.isIgnoringBatteryOptimizations`. Missing services and read
+  exceptions become Unknown and stay refreshable. No usage-history query, overlay, channel,
+  service, permission request or battery setting change exists in the read path.
+- **Manager behavior**: lazy and in-memory only; initial snapshot Unknown/NotYetChecked; no
+  persisted grants; every refresh reads live state; targeted/full refresh supersedes older reads
+  with version tokens and rejects stale results as Unknown/Invalidated; `refreshOnResume` coalesces
+  duplicate lifecycle reads; per-access failures are isolated; cancellation propagates without
+  publishing; no automatic request, Settings launch, polling or permanent observer. A single
+  request slot prevents overlapping runtime requests and duplicate Settings launches. The slot is
+  released and live state is re-read after every completion outcome (grant, runtime denial,
+  cancellation, settings-navigation failure, failed read or re-read cancellation). Duplicate or
+  stale completions only re-read state and cannot release another slot or republish denial
+  evidence. `completeRequest` never trusts an Activity result code; only a reliable runtime
+  denial result can publish `Denied/DeniedByUserRequest`, and the next passive read returns
+  `NotGranted` again.
+- **Request planning and Settings**: `PermissionRequestPlanner` returns
+  `RuntimePermissionRequest`, `OpenSettings`, `NoRequestRequired`, `Unavailable` or `Deferred`
+  based on status, API level, manifest declarations and request-enabled flag. `AndroidPermissionSettings`
+  builds each public action plus an app-details fallback, resolves it, and catches
+  `ActivityNotFoundException`/`SecurityException`; it never builds the direct battery-exemption
+  request. `ResolvedSettingsIntent.isAppDetailsFallback` distinguishes the intended
+  special-access destination from the app-details fallback. On Android 11+,
+  `ACTION_MANAGE_OVERLAY_PERMISSION` ignores the package URI and can show the general overlay
+  list, so package-scoped navigation is not guaranteed, intent resolution does not prove OEM
+  controls exist, and launch success does not imply authorization success. All production catalog
+  entries keep `requestEnabled = false`, so plans are `Unavailable(MANIFEST_DECLARATION_MISSING)`
+  or `Deferred(FEATURE_NOT_IMPLEMENTED)`; no grant action is exposed for an unimplemented
+  feature. Activity-bound runtime permission execution belongs to a future feature UI; no unused
+  permission screen exists. Activity recreation handling for an in-flight request slot is deferred
+  until that integration.
+- **Lifecycle and onboarding**: `MainActivity.onResume` launches coalesced `refreshOnResume()` in
+  `lifecycleScope` using the application scope; onboarding's `PermissionManagerStatusSource` reads
+  the same manager and keeps its existing screen, behavior and tests unchanged. Overlapping resume
+  callers join the in-flight read for each access (unit tests use deterministic gates/call counts);
+  cancelled callers do not corrupt shared state; a later resume reads live state again and sees
+  external changes. The old `AndroidPermissionStatusSource` is deleted. `SystemSettingsIntents`
+  delegates to the shared `AndroidPermissionSettings`.
+- **Manifest and privacy**: no permission, manifest entry, dependency, persistence or telemetry is
+  added; `REQUEST_DELETE_PACKAGES` remains the only app-declared permission. Deferred mechanisms
+  (microphone, camera, Bluetooth/nearby, media/storage, MediaProjection, accessibility, VPN,
+  Shizuku, root/Sui, OEM permissions) have no identifiers in the catalog yet.
+- **Capability integration**: permission refresh does not invalidate capabilities, clear
+  `DeviceInfo` caches or trigger EGL; tests verify detection and `DeviceInfoProvider` are not
+  called. Future permission-dependent detectors add `CapabilityInvalidationScope.PERMISSION` and
+  call targeted `invalidate`/`invalidateScope(PERMISSION)`; Task 2.4F will use
+  `PRIVILEGED_ACCESS` the same way.
+- **Verification (final 2026-12-19, Nothing A069 / API 37)**: 413 unit tests pass (0 failures,
+  errors or skipped); 237 connected tests pass; lint 0 errors and 20 warnings; debug assembly
+  passes; `git diff --check` and `git fsck --full` pass. Device reads: `USAGE_ACCESS`,
+  `DRAW_OVER_OTHER_APPS`, `POST_NOTIFICATIONS`, `BATTERY_OPTIMIZATION_EXEMPTION`
+  NotGranted/NotGrantedBySystem and `APP_NOTIFICATIONS` NotGranted/AppNotificationsDisabled. All
+  four Settings destinations resolved to their intended action on this device. Manual launch
+  check: `MainActivity` resumed, no app services, no permission dialog or Settings screen from
+  ARVEX. Temporary device probe (removed before the final suite) measured elapsed monotonic time:
+  construction median 27 µs (range 24–112 µs, 50 samples, 0 reads); first full refresh median
+  8.796 ms (20 samples, 6.791–19.720 ms); targeted refresh median 2.543 ms (50 samples,
+  1.685–4.586 ms); 4 concurrent explicit refreshes median 7.384 ms (20 samples,
+  5.494–31.860 ms); 4 coalesced resume refreshes median 5.006 ms (20 samples,
+  3.428–9.830 ms, exactly 5 provider reads per sample). See
+  `Docs/superpowers/specs/2026-12-19-task-2.4e-shared-permission-manager.md` and ADR 0014.
+- **Limits**: API 29–32 physical verification not performed; non-Nothing OEM behavior not
+  verified; actual grant/revocation flows deferred; no production permission-request UI; no
+  privileged-access integration; Activity recreation handling for an in-flight request slot
+  deferred; no automatic permission-change listeners exist.
 
 ## 8. Dependency injection: AppContainer
 

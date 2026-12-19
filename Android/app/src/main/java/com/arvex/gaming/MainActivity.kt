@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
 import com.arvex.gaming.app.ArvexApplication
 import com.arvex.gaming.app.LocalAppContainer
@@ -25,10 +26,15 @@ import com.arvex.gaming.navigation.ArvexAdaptiveNavigation
 import com.arvex.gaming.navigation.ArvexWidthClass
 import com.arvex.gaming.navigation.currentArvexCompactHeight
 import com.arvex.gaming.navigation.currentArvexWidthClass
+import com.arvex.gaming.app.AppContainer
 import com.arvex.gaming.ui.theme.ARVEXTheme
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+
+    private lateinit var container: AppContainer
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -37,13 +43,26 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
-        val container = (application as ArvexApplication).container
+        container = (application as ArvexApplication).container
         setContent {
             CompositionLocalProvider(LocalAppContainer provides container) {
                 ARVEXTheme {
                     ArvexRoot()
                 }
             }
+        }
+    }
+
+    /**
+     * Refreshes live permission and special-access state when the app resumes, so a change made
+     * in Android Settings or outside ARVEX is reflected. It runs off the main thread in the
+     * application scope and coalesces with onboarding's own refresh; it never blocks startup and
+     * launches no Settings screen or request.
+     */
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch {
+            container.permissionManager.refreshOnResume()
         }
     }
 }

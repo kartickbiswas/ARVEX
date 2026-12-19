@@ -49,3 +49,4 @@ implementation details stay explicit in the record.
 | 0011 | Onboarding first-run experience | Accepted (Task 2.3) |
 | 0012 | Standard device information provider | Accepted (Task 2.4C) |
 | 0013 | Shared capability registry | Accepted (Task 2.4D and 2.4D.1 complete, 2026-12-19) |
+| 0014 | Shared permission manager | Accepted (Task 2.4E complete and locally committed, 2026-12-19) |

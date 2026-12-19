@@ -24,8 +24,16 @@ import com.arvex.gaming.core.data.capability.AndroidCapabilityDetector
 import com.arvex.gaming.core.data.capability.AndroidDeviceInfoProvider
 import com.arvex.gaming.core.data.capability.AndroidStandardCapabilityProbe
 import com.arvex.gaming.core.data.capability.DefaultCapabilityRegistry
-import com.arvex.gaming.core.data.onboarding.AndroidPermissionStatusSource
+import com.arvex.gaming.core.data.onboarding.PermissionManagerStatusSource
+import com.arvex.gaming.core.data.permission.AndroidContextPermissionProbe
+import com.arvex.gaming.core.data.permission.AndroidPermissionSettings
+import com.arvex.gaming.core.data.permission.AndroidPermissionStatusProvider
+import com.arvex.gaming.core.data.permission.DefaultPermissionManager
+import com.arvex.gaming.core.data.permission.PermissionManifest
+import com.arvex.gaming.core.data.permission.PermissionRequestPlanner
 import com.arvex.gaming.core.domain.capability.CapabilityRegistry
+import com.arvex.gaming.core.domain.permission.PermissionManager
+import android.os.Build
 import com.arvex.gaming.core.domain.capability.DeviceInfoProvider
 import com.arvex.gaming.core.data.onboarding.DataStoreOnboardingRepository
 import com.arvex.gaming.core.data.onboarding.onboardingDataStore
@@ -207,9 +215,32 @@ class AppContainer(context: Context) {
     val onboarding: com.arvex.gaming.core.domain.OnboardingRepository =
         DataStoreOnboardingRepository(appContext.onboardingDataStore)
 
-    /** Live reads of optional Android access for onboarding. It declares and requests nothing. */
+    /**
+     * Shared permission and special-access manager, one instance per application.
+     *
+     * Construction performs no read, launches no Settings screen, requests nothing and starts no
+     * coroutine. It reuses [applicationScope], holds no Activity reference and never touches
+     * [deviceInfo] or [capabilityRegistry]. No authorization state is persisted: every refresh
+     * reads live Android state.
+     */
+    val permissionManager: PermissionManager = DefaultPermissionManager(
+        provider = AndroidPermissionStatusProvider(AndroidContextPermissionProbe(appContext)),
+        scope = applicationScope,
+        planner = PermissionRequestPlanner(
+            apiLevel = Build.VERSION.SDK_INT,
+            declaredPermissions = PermissionManifest.declaredPermissions(appContext),
+            settingsDestinationAvailable = { destination ->
+                AndroidPermissionSettings.canOpen(appContext, destination)
+            },
+        ),
+    )
+
+    /**
+     * Onboarding's existing view of optional access now reads through [permissionManager].
+     * It declares and requests nothing and preserves onboarding's unchanged behavior.
+     */
     val permissionStatuses: com.arvex.gaming.core.domain.PermissionStatusSource =
-        AndroidPermissionStatusSource(appContext)
+        PermissionManagerStatusSource(permissionManager)
 
     companion object {
         const val TAG = "ARVEX"
