@@ -4,12 +4,12 @@
 components, the persistence layer, the installed-game library, the Game Space screen and native
 Android game launching and management are implemented. Task 1.8K is complete and approved
 (2026-12-13). Task 2.1 (game activity tracking) is complete and approved (2026-12-13). Task 2.2
-(Home data integration, Task 2.2 including 2.2A, 2.2B and 2.2C) is complete and approved for MVP
+(Home data integration, Task 2.2 including 2.2A, 2.2B and 2.2C) is complete and approved for MVP
 (2026-12-15). Remaining V1
 modules (onboarding, Portal, Store, Performance
 Center, Game Bar, availability system, Module Manager) are approved direction only and are not
 started. Some exact technical choices remain unresolved and are marked below.
-**Last updated:** 2026-12-14
+**Last updated:** 2026-12-17
 
 ## 1. Scope
 
@@ -252,6 +252,63 @@ Rules:
 - Thermal status is not a temperature in °C.
 - CPU/GPU clock control is not offered.
 - Validation on real devices is required before claiming support.
+
+### 7.1 Shared capability registry (Task 2.4D and 2.4D.1, complete and accepted)
+
+ADR 0013 adds one application-scoped capability source without merging separate concepts:
+
+```text
+AppContainer
+  |-- deviceInfo: DeviceInfoProvider (one static hardware cache; Task 2.4C)
+  `-- capabilityRegistry: CapabilityRegistry = DefaultCapabilityRegistry(
+          detector = AndroidCapabilityDetector(deviceInfo, AndroidStandardCapabilityProbe),
+          scope = applicationScope)
+```
+
+- **Domain (`core/domain/capability/`)**: `CapabilityId` (24 strongly typed ids), `CapabilityDescriptor`
+  with `CapabilityCatalog` (definition, detection source, minimum API level, static/dynamic cache
+  policy, invalidation scopes, OEM limitation), `CapabilityStatus` with typed `CapabilityReason`
+  and monotonic `CapabilityEvidence`, `CapabilitySnapshot`, `CapabilityDetector`,
+  `CapabilityRegistry`. Existing `CapabilitySupport` and `DeviceInfo` are reused. `DeviceInfoSection`
+  and `DeviceInfoRead` add scoped provider reads. `PermissionStatus`, `PrivilegedAccessState`,
+  `FeatureReadiness` and `MetricReading` stay separate; permission state is not part of capability
+  contracts (the future Permission Manager owns it) and support is independent of it.
+- **Registry behavior**: initial snapshot is Unknown/NotYetChecked for every id. Construction does no
+  detection and starts no coroutine. `snapshot: StateFlow<CapabilitySnapshot>` is observable without
+  triggering detection. `detect`/`refresh`/`invalidate`/`invalidateScope`/`retryUnknown` are
+  on-demand; static evidence is cached in memory until invalidated or refreshed, dynamic capabilities
+  (display facts, input enumeration, `LOGICAL_PROCESSORS`, `BATTERY_TEMPERATURE_READING`) re-detect
+  per request, Unknown results are never cached, and no live metric values or persisted state exist
+  here. `BATTERY_INFORMATION` and `THERMAL_STATUS_API` cache platform support, not current readings.
+- **Detector**: `AndroidCapabilityDetector` reads only the `DeviceInfoSection`s each requested batch
+  needs from `DeviceInfoProvider` and reuses the existing `batteryReading`/`thermalReading` mappings
+  through `AndroidStandardCapabilityProbe` for battery, thermal status and input-device enumeration.
+  Non-graphics batches never request GRAPHICS and never initialize EGL; the provider caches per
+  section. It uses only public unprivileged APIs, no new permission, no shell, no hidden API, no
+  network, and rethrows cancellation. A missing battery temperature extra or an unexpected current
+  thermal status maps to Unknown/InsufficientEvidence, never Unsupported.
+- **Concurrency**: one shared coroutine per batch runs in the application scope; concurrent requests
+  for the same id join it, independent ids do not block each other, a short lock guards only
+  in-memory snapshot updates, per-id version tokens reject stale results after invalidation or a
+  newer refresh, cancelling one caller does not cancel shared work, and cancellation is never
+  published as Unsupported. A stale result is not published or cached; its caller receives
+  Unknown/Invalidated with no evidence, and the next request retries once.
+- **Invalidation**: `invalidate(ids)` publishes Unknown/NotYetChecked immediately and drops cached
+  evidence; an in-flight detection is rejected as stale (see above). Invalidation forwards only the
+  affected `DeviceInfoSection`s to the provider, so sensor or memory invalidation does not clear the
+  graphics/EGL cache. `invalidateScope(scope)` is the extension point for future permission,
+  privileged-access, connected-hardware, display-configuration and OEM triggers; no listener or
+  manager is implemented.
+- **Deferred**: CPU/GPU utilization and frequency, CPU/GPU temperature aggregation, game FPS,
+  per-app battery, privileged diagnostics, advanced modes, refresh/resolution modification, OEM
+  gaming services and Shizuku operations are not catalog entries and cannot be reported as
+  supported. No feature consumes the registry yet; Home, Game Space and onboarding are unchanged.
+- **Verification:** on Nothing A069 (Android 17 / API 37), 23 capabilities report Available and
+  `AMBIENT_TEMPERATURE_SENSOR` reports Unsupported/NotSupportedByDevice. Non-graphics detection
+  invokes EGL 0 times; first graphics detection 1 time; cached graphics 1 time. Final suites: 364
+  unit tests pass, 231 connected tests pass, lint 0 errors, debug assembly passes.
+- **Limits:** API 29/30, non-Adreno GPU and non-Nothing OEM verification are not run; no
+  privileged metrics are implemented; no automatic invalidation listeners exist yet.
 
 ## 8. Dependency injection: AppContainer
 

@@ -1,5 +1,6 @@
 package com.arvex.gaming.app
 
+import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -36,6 +37,14 @@ class AppContainerGameLibraryTest {
         InstrumentationRegistry.getInstrumentation()
             .targetContext
             .applicationContext as ArvexApplication
+
+    @Suppress("DEPRECATION")
+    private fun isInstalled(pm: PackageManager, packageName: String): Boolean = try {
+        pm.getApplicationInfo(packageName, 0)
+        true
+    } catch (exception: PackageManager.NameNotFoundException) {
+        false
+    }
 
     @Test
     fun the_application_owns_one_container_for_the_process() {
@@ -84,7 +93,14 @@ class AppContainerGameLibraryTest {
             )
         }
 
+        val packageManager = application().packageManager
         knownGames.forEach { packageName ->
+            // Only installed games can appear in the library. The real launcher query is the
+            // subject under test, so absent packages are logged rather than assumed present.
+            if (!isInstalled(packageManager, packageName)) {
+                Log.i("ARVEX_LIBRARY", "known pkg=$packageName is not installed")
+                return@forEach
+            }
             val decision = overrides.entries
                 .firstOrNull { it.key.value == packageName }
                 ?.value

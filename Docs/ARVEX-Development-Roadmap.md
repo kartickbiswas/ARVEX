@@ -559,8 +559,26 @@ declared, so no physical system-grant round trip was claimed.
   in-memory caching, and application-level verification on Nothing A069. Report at
   `Docs/superpowers/specs/2026-12-17-task-2.4c-standard-device-information-provider.md`.
   ADR 0012 records the decision. No Shizuku, no new permissions, no manifest changes.
-- 2.4D onward (capability registry, permission coordinator, Shizuku, OEM compatibility, access
-  management UI, integration) remain approved planned and are not started.
+- **2.4D — Shared capability registry (complete, 2026-12-19; refined by 2.4D.1):**
+  domain contracts (`CapabilityId`, `CapabilityDescriptor`/catalog, `CapabilityStatus`, snapshot,
+  detector, registry), `DefaultCapabilityRegistry` with lazy observable `StateFlow`, static/dynamic
+  caching, targeted invalidation, grouped detection, concurrency dedupe and cancellation safety,
+  `AndroidCapabilityDetector` reusing `DeviceInfoProvider` and existing performance mappings, and
+  `AppContainer.capabilityRegistry` wiring. 24 verified standard capabilities; deferred privileged
+  metrics are not in the catalog. Report:
+  `Docs/superpowers/specs/2026-12-17-task-2.4d-shared-capability-registry.md`. ADR 0013 is Proposed.
+- **2.4D.1 — Capability registry refinement and finalization (complete, 2026-12-18; device
+  verification and local commit 2026-12-19):** scoped `DeviceInfoProvider` section reads
+  (non-graphics detection initializes no EGL), stale results return Unknown/Invalidated
+  (no evidence), permission-state contracts removed (future Permission Manager owns grants),
+  cache-policy corrections (`LOGICAL_PROCESSORS` and `BATTERY_TEMPERATURE_READING` dynamic;
+  support vs measurement separated), section-scoped invalidation that keeps the graphics cache,
+  and expanded unit/instrumented tests. Verified on Nothing A069 (API 37): 364 unit tests pass,
+  connected suite 231 tests pass with 0 failures, lint 0 errors and 20 warnings, debug assembly
+  passes, all 24 capability states and performance samples captured. Report:
+  `Docs/superpowers/specs/2026-12-18-task-2.4d1-capability-registry-finalization.md`.
+- 2.4E onward (permission coordinator, Shizuku, OEM compatibility, access management UI,
+  integration) remain approved planned and are not started.
 - A shared capability model feeds Portal, Tools, Performance Center, and the availability system.
 - Introduce the shared Privileged Access Manager (Shizuku):
   - optional; ARVEX works without it;

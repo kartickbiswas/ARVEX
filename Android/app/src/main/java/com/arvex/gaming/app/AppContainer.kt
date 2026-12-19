@@ -20,8 +20,12 @@ import com.arvex.gaming.core.data.featured.BundledFeaturedCatalog
 import com.arvex.gaming.core.data.performance.AndroidDevicePerformanceRepository
 import com.arvex.gaming.core.data.platform.AndroidPlatformIntegration
 import com.arvex.gaming.core.data.platform.DefaultGamePlatformRegistry
+import com.arvex.gaming.core.data.capability.AndroidCapabilityDetector
 import com.arvex.gaming.core.data.capability.AndroidDeviceInfoProvider
+import com.arvex.gaming.core.data.capability.AndroidStandardCapabilityProbe
+import com.arvex.gaming.core.data.capability.DefaultCapabilityRegistry
 import com.arvex.gaming.core.data.onboarding.AndroidPermissionStatusSource
+import com.arvex.gaming.core.domain.capability.CapabilityRegistry
 import com.arvex.gaming.core.domain.capability.DeviceInfoProvider
 import com.arvex.gaming.core.data.onboarding.DataStoreOnboardingRepository
 import com.arvex.gaming.core.data.onboarding.onboardingDataStore
@@ -146,6 +150,19 @@ class AppContainer(context: Context) {
      */
     /** Static device information provider. Cached in memory; no background polling. */
     val deviceInfo: DeviceInfoProvider = AndroidDeviceInfoProvider(appContext)
+
+    /**
+     * Shared capability registry. Construction performs no detection and starts no coroutine, so
+     * startup is unaffected. It reuses [deviceInfo] and the application scope; no feature consumes
+     * it yet.
+     */
+    val capabilityRegistry: CapabilityRegistry = DefaultCapabilityRegistry(
+        detector = AndroidCapabilityDetector(
+            deviceInfo = deviceInfo,
+            probe = AndroidStandardCapabilityProbe(appContext),
+        ),
+        scope = applicationScope,
+    )
 
     val gameLaunchCoordinator: GameLaunchCoordinator = GameLaunchCoordinator(gameLauncher)
 

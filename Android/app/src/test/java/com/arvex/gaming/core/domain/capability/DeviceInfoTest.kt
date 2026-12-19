@@ -44,14 +44,13 @@ class DeviceInfoTest {
     }
 
     @Test
-    fun capabilitySupport_has_four_variants() {
+    fun capabilitySupport_has_three_variants_without_permission_state() {
         val variants = setOf(
             CapabilitySupport.Available,
             CapabilitySupport.Unsupported,
             CapabilitySupport.Unknown,
-            CapabilitySupport.PermissionRequired("android.permission.X"),
         )
-        assertEquals(4, variants.size)
+        assertEquals(3, variants.size)
     }
 
     @Test

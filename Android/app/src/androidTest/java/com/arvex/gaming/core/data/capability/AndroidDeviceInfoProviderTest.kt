@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.arvex.gaming.core.domain.MetricReading
 import com.arvex.gaming.core.domain.MetricUnavailability
 import com.arvex.gaming.core.domain.capability.DeviceInfo
+import com.arvex.gaming.core.domain.capability.DeviceInfoSection
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -188,6 +189,67 @@ class AndroidDeviceInfoProviderTest {
         val second = provider.getDeviceInfo()
         assertTrue("transient failure should recover on retry", second.graphics.gpuVendor is MetricReading.Available)
         assertEquals(2, calls.get())
+    }
+
+    @Test
+    fun provider_non_graphics_reads_never_invoke_egl() = runBlocking<Unit> {
+        val calls = AtomicInteger(0)
+        val reader = object : EglGraphicsInfoReader() {
+            override suspend fun read(): EglGraphicsResult {
+                calls.incrementAndGet()
+                return super.read()
+            }
+        }
+        val provider = AndroidDeviceInfoProvider(context, reader)
+        provider.invalidate()
+
+        val memory = provider.readSections(setOf(DeviceInfoSection.MEMORY))
+        assertNotNull(memory.memory)
+        assertEquals(0, calls.get())
+
+        val sensors = provider.readSections(setOf(DeviceInfoSection.SENSORS))
+        assertNotNull(sensors.sensors)
+        assertEquals(0, calls.get())
+
+        val display = provider.readSections(setOf(DeviceInfoSection.DISPLAY))
+        assertNotNull(display.display)
+        assertEquals(0, calls.get())
+
+        val firstGraphics = provider.readSections(setOf(DeviceInfoSection.GRAPHICS))
+        assertNotNull(firstGraphics.graphics)
+        assertEquals(1, calls.get())
+
+        val secondGraphics = provider.readSections(setOf(DeviceInfoSection.GRAPHICS))
+        assertNotNull(secondGraphics.graphics)
+        assertEquals("cached graphics read must reuse EGL", 1, calls.get())
+        Log.i("ARVEX_PERF", "egl_invocations non_graphics=0 first_graphics=1 cached_graphics=1")
+    }
+
+    @Test
+    fun provider_section_invalidation_only_clears_requested_section() = runBlocking<Unit> {
+        val calls = AtomicInteger(0)
+        val reader = object : EglGraphicsInfoReader() {
+            override suspend fun read(): EglGraphicsResult {
+                calls.incrementAndGet()
+                return super.read()
+            }
+        }
+        val provider = AndroidDeviceInfoProvider(context, reader)
+        provider.invalidate()
+        provider.readSections(setOf(DeviceInfoSection.GRAPHICS, DeviceInfoSection.SENSORS, DeviceInfoSection.MEMORY))
+        assertEquals(1, calls.get())
+
+        provider.invalidate(setOf(DeviceInfoSection.SENSORS, DeviceInfoSection.MEMORY))
+        provider.readSections(setOf(DeviceInfoSection.GRAPHICS))
+        assertEquals("sensor/memory invalidation must keep graphics cache", 1, calls.get())
+
+        provider.invalidate(setOf(DeviceInfoSection.DISPLAY))
+        provider.readSections(setOf(DeviceInfoSection.GRAPHICS))
+        assertEquals("display invalidation must not clear graphics cache", 1, calls.get())
+
+        provider.invalidate(setOf(DeviceInfoSection.GRAPHICS))
+        provider.readSections(setOf(DeviceInfoSection.GRAPHICS))
+        assertEquals("graphics invalidation must re-run EGL", 2, calls.get())
     }
 
     @Test
