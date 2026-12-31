@@ -3,7 +3,7 @@
 **Status:** Reference list. Only “In use” items are present in the project. Candidates are not
 installed and require owner approval before being added. Exact versions for candidates are
 unresolved until dependency alignment.
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-26
 
 ## In use (verified)
 

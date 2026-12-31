@@ -1,7 +1,7 @@
 # ARVEX — Product Overview
 
 **Status:** Phase 0 direction approved. Phase 1 implementation is in progress: Tasks through 2.4E
-are committed. Privileged-access work is suspended and preserved separately (ADR 0017). Items
+are committed, Task 2.4F work is uncommitted, and Task 2.4F.4C is awaiting owner review. Items
 marked **Proposed**, **Unverified**, or **Deferred** are not approved scope.
 **Last updated:** 2026-12-27
 

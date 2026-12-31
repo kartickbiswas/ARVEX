@@ -9,7 +9,7 @@ Android game launching and management are implemented. Task 1.8K is complete and
 modules (onboarding, Portal, Store, Performance
 Center, Game Bar, availability system, Module Manager) are approved direction only and are not
 started. Some exact technical choices remain unresolved and are marked below.
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-20
 
 ## 1. Scope
 
@@ -44,7 +44,7 @@ metric, or provider has been validated.
 | Present | Navigation, manual DI, DataStore preferences, Room activity history, installed-game discovery, Game Space UI, native launching and activity tracking, Home data integration |
 | Not present | Networking, serialization, benchmarking, Hilt/Koin, image-loading libraries |
 | Theme | Dark-only `ARVEXTheme` (ADR 0003): no light scheme, no `darkTheme` switch, no dynamic color |
-| Permissions | `REQUEST_DELETE_PACKAGES` only (normal install-time permission for the system uninstall confirmation); discovery uses a narrow launcher query |
+| Permissions | ARVEX declares `REQUEST_DELETE_PACKAGES` only. No `QUERY_ALL_PACKAGES`, no `INTERACT_ACROSS_USERS_FULL` for ARVEX itself |
 | Git | `master` at the Task 2.1 closure commit; no remote pushes authorized |
 
 Navigation is real: `ArvexAdaptiveNavigation` owns the only `Scaffold` and switches between bottom-bar,
@@ -400,6 +400,21 @@ AppContainer
   verified; actual grant/revocation flows deferred; no production permission-request UI; no
   privileged-access integration; Activity recreation handling for an in-flight request slot
   deferred; no automatic permission-change listeners exist.
+
+### 7.3 Privileged access — suspended (Task 2.4F, separated at 2.4F-S3)
+
+V1 is independent of Shizuku and privileged access. No Shizuku client dependency, provider
+declaration, package query, manifest entry, runtime wiring, or privileged implementation is part
+of the active V1 line. Standard functionality remains fully available without Shizuku.
+
+The suspended privileged-access implementation (production code, JVM and AndroidTest sources,
+pinned Shizuku dependencies, provider declaration, lifecycle/DI wiring, and research/verification
+records) is preserved unchanged on branch `private development branch` (branched from the shared
+checkpoint) and in the S2 preservation bundle. ADRs 0015 and 0016 remain the historical V2
+records; ADR 0017 records the suspension decision. The privileged branch resume point is
+**future privileged-access work** (not started). No V1 code references removed
+privileged packages, and `CapabilityInvalidationScope.PRIVILEGED_ACCESS` remains an inert
+extension point with no listener or manager implemented.
 
 ## 8. Dependency injection: AppContainer
 

@@ -102,13 +102,11 @@ class OnboardingScreenTest {
         composeRule.onNodeWithTag(onboardingPermissionTestTag(PermissionKind.USAGE_ACCESS)).assertExists()
         composeRule.onNodeWithTag(onboardingPermissionTestTag(PermissionKind.DRAW_OVER_OTHER_APPS)).assertExists()
         composeRule.onNodeWithTag(onboardingPermissionTestTag(PermissionKind.NOTIFICATIONS)).assertExists()
-        composeRule.onNodeWithTag(OnboardingAdvancedToolsTestTag).assertExists()
         composeRule.onNodeWithText("Detect games you play outside ARVEX.").assertExists()
         composeRule.onNodeWithText("Access the floating Game Bar while gaming.").assertExists()
         composeRule.onNodeWithText("Stay informed when gaming tools are active.").assertExists()
-        composeRule.onNodeWithText("Unlock additional capabilities on supported devices.").assertExists()
         composeRule.onAllNodesWithText("Setup later").assertCountEquals(3)
-        composeRule.onAllNodesWithText("Coming soon").assertCountEquals(1)
+        composeRule.onAllNodesWithText("Coming soon").assertCountEquals(0)
         composeRule.onAllNodesWithText("Open Settings").assertCountEquals(0)
         composeRule.onAllNodesWithText("Skip").assertCountEquals(0)
         composeRule.onAllNodesWithText("Skip for now").assertCountEquals(1)
@@ -377,7 +375,6 @@ class OnboardingScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithTag(OnboardingAdvancedToolsTestTag).assertExists()
         assertFalse(false)
     }
 }

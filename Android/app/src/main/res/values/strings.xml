@@ -261,10 +261,7 @@
     <string name="onboarding_overlay_subtitle">Access the floating Game Bar while gaming.</string>
     <string name="onboarding_notifications_title">Notifications</string>
     <string name="onboarding_notifications_subtitle">Stay informed when gaming tools are active.</string>
-    <string name="onboarding_shizuku_title">Advanced device tools</string>
-    <string name="onboarding_shizuku_subtitle">Unlock additional capabilities on supported devices.</string>
     <string name="onboarding_permission_setup_later">Setup later</string>
-    <string name="onboarding_permission_coming_soon">Coming soon</string>
     <string name="onboarding_skip_for_now">Skip for now</string>
 
     <string name="onboarding_preparation_title">Getting ready</string>

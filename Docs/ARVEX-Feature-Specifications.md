@@ -323,25 +323,19 @@ Implemented behavior:
 - Denied permissions never crash the app or show a fake feature.
 - Granting a permission after onboarding enables its feature without a reinstall.
 
-## 5. Privileged access (Shizuku)
+## 5. Privileged access (Shizuku) — suspended
 
-**Status:** Approved planned for a dedicated task. Not started.
+**Status:** Suspended and separated from V1 at Task 2.4F-S3. V1 is independent of Shizuku and
+privileged access; no Shizuku dependency, provider declaration, package query, manifest entry,
+privileged runtime, or DI wiring is part of the active V1 line. The suspended implementation is
+preserved on branch `private development branch` (resume point **Task 2.4F.4D — UserService and
+Typed IPC**); ADR 0017 records the suspension decision. No V1 feature depends on privileged
+access, and Performance Center, Game Bar, and Tools work without it.
 
-### Scope
-
-- Shared Privileged Access Manager for Performance Center, Game Bar, and advanced tools.
-- Shizuku is optional. ARVEX works without it and without root.
-- Detect service availability and authorization.
-- Handle denial, revocation, and service disconnection.
-- Expose only supported capabilities through shared contracts.
-- Require explicit approval before changing a system setting.
-- Preserve original settings and restore them where possible.
-
-### Rules
-
-- Never claim unrestricted system access.
-- Never change a system setting silently.
-- A capability that is not verified on the device is reported as unsupported.
+When (and only when) the owner resumes privileged work, this section will be replaced by the
+shared Privileged Access Manager specification: optional, Shizuku-backed, ARVEX works without it
+and without root, explicit approval before any system change, no unrestricted system access, and
+unverified capabilities reported as unsupported.
 
 ## 6. Performance Center
 
@@ -354,7 +348,6 @@ Implemented behavior:
 - Device specifications.
 - FPS monitoring only where technically supported.
 - Supported performance controls that affect ARVEX behavior.
-- Optional advanced capabilities through the Privileged Access Manager.
 - Per-metric availability: Available / Permission required / Unsupported / Temporarily
   unavailable, each with a reason.
 
@@ -385,8 +378,6 @@ Implemented behavior:
 - Give device-specific setup guidance.
 - Prefer disabling a conflicting overlay rather than a whole gaming service.
 - Never disable an OEM gaming service automatically.
-- Optional Shizuku management only on verified compatible devices, with explicit confirmation and
-  restoration.
 - Do not interfere with thermal management or manufacturer performance services.
 
 ### Rules

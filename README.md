@@ -5,8 +5,9 @@ existing Android Studio project, product documentation, brand assets, and shared
 skills.
 
 **Current stage:** Phase 0 documentation and decisions are complete. Phase 1 is in progress.
-Tasks through 2.4E are committed. Privileged-access work is suspended and preserved separately
-(ADR 0017). See [`Docs/ARVEX-Development-Roadmap.md`](Docs/ARVEX-Development-Roadmap.md) and the
+Tasks up to 2.4E are committed. Task 2.4F work is uncommitted: Task 2.4F.4C is implemented and
+regression-verified, awaiting owner review; future privileged-access work remain pending. See
+[`Docs/ARVEX-Development-Roadmap.md`](Docs/ARVEX-Development-Roadmap.md) and the
 [OpenCode migration and environment specification](Docs/superpowers/specs/2026-12-27-opencode-migration-and-development-environment.md).
 
 ## Repository structure
@@ -81,16 +82,15 @@ export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
 On Windows, use `gradlew.bat` with the same task names. The Gradle wrapper pins Gradle 9.6.0
 and a Java 25 daemon toolchain.
 
-**Recorded working-tree regression (2026-12-27; historical environment evidence):** the fresh
-combined suite ran from `Android/` with
+**Last regression run (2026-12-27; inherited evidence for the environment refinement, which did
+not change Android build inputs):** the fresh combined suite ran from `Android/` with
 `./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug --rerun-tasks`
 (`JAVA_HOME="$HOME/.jdks/temurin-25"`, `ANDROID_HOME="$HOME/Android/Sdk"`,
 `ANDROID_SDK_ROOT="$ANDROID_HOME"`). Exit status 0; `BUILD SUCCESSFUL in 2m 23s` (61 tasks
 executed). **642** unit tests passed (0 failures, 0 errors, 0 skipped), lint reported **0 errors
 and 21 warnings**, AndroidTest Kotlin compiled, and debug APK assembly produced
-`Android/app/build/outputs/apk/debug/app-debug.apk` (36,354,303 bytes). That working tree
-included later-suspended privileged work (ADR 0017); see section 22 of the migration
-specification for the detailed warning summary.
+`Android/app/build/outputs/apk/debug/app-debug.apk` (36,354,303 bytes). See section 22 of the
+migration specification for the detailed warning summary.
 
 ## Approved product direction
 
@@ -131,6 +131,7 @@ telemetry and does not promise platform capabilities that Android's sandbox prev
 - [Device compatibility](Docs/ARVEX-Device-Compatibility.md)
 - [Technical constraints](Docs/ARVEX-Technical-Constraints.md)
 - [Open-source references](Docs/ARVEX-Open-Source-References.md)
+- [Third-party notices](Docs/ARVEX-Third-Party-Notices.md)
 - [Engineering workflow](Docs/ARVEX-Engineering-Workflow.md)
 - [OpenCode migration and environment specification](Docs/superpowers/specs/2026-12-27-opencode-migration-and-development-environment.md)
 - [OpenCode final environment refinement specification](Docs/superpowers/specs/2026-12-27-opencode-final-environment-refinement.md)
@@ -152,7 +153,9 @@ telemetry and does not promise platform capabilities that Android's sandbox prev
 - [0012 — Standard device information provider](Docs/decisions/0012-standard-device-information-provider.md)
 - [0013 — Shared capability registry](Docs/decisions/0013-shared-capability-registry.md)
 - [0014 — Shared permission manager](Docs/decisions/0014-shared-permission-manager.md)
-- [0017 — Independent V1 and privileged-access suspension](Docs/decisions/0017-independent-v1-and-privileged-access-suspension.md)
+- [0015 – Optional privileged access (Shizuku)](Docs/decisions/0015-optional-privileged-access-shizuku.md)
+- [0016 – Restricted privileged operation executor](Docs/decisions/0016-restricted-privileged-operation-executor.md)
+- [0017 – Independent V1 and privileged-access suspension](Docs/decisions/0017-independent-v1-and-privileged-access-suspension.md)
 
 ## Working rules
 
@@ -171,10 +174,12 @@ telemetry and does not promise platform capabilities that Android's sandbox prev
   Chromium runtime check, skill/docs corrections, model inventory, and permission audit; see
   refinement spec)
 - Phase 0 documentation and ADRs: **completed**
-- Phase 1 implementation: **in progress** (Tasks through 2.4E committed)
-- Baseline build, unit test, and lint: **passing** (see historical working-tree regression above;
-  the 2026-12-27 run included later-suspended privileged work, ADR 0017)
-- Git repository: **initialized** (`master`; no remote; shared environment checkpoint committed)
+- Phase 1 implementation: **in progress** (Tasks through 2.4E committed; Task 2.4F work
+  uncommitted; Task 2.4F.4C awaiting owner review; future privileged-access work pending)
+- Baseline build, unit test, and lint: **passing** (fresh 2026-12-27 run, inherited by the
+  environment refinement: 642 unit tests, 0 failures/errors/skipped; lint 0 errors and 21
+  warnings; debug assembly and AndroidTest compilation pass)
+- Git repository: **initialized** (`master` at `501b035`; no remote; uncommitted work present)
 - Android SDK command-line tools: **installed** (`$HOME/Android/Sdk/cmdline-tools/latest`)
 - Emulator/AVD: **not configured** (no AVD; emulator verification unavailable)
 - Physical-device launch: **pending on Linux** (Nothing A069 not connected; previously verified on

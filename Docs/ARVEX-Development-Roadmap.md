@@ -27,7 +27,7 @@ compatibility flag is temporary; verification is single-device; and the intermit
 test failure's exact cause remains unconfirmed (pre-existing, file unchanged, passes alone and in
 clean full reruns).
 No delivery dates are committed.
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-26
 
 Phases are ordered by dependency, not by calendar. A phase may overlap the next only when it does
 not create rework. Game Space, Performance Center and Game Bar remain mandatory V1 modules; they
@@ -332,7 +332,6 @@ Validate on real devices before committing Phases 2–5:
 - `MediaProjection` consent, foreground-service type, notification, and stop behavior.
 - External app launch/intent validation for Portal.
 - Whether Usage Access is acceptable for future Recently Played.
-- Shizuku availability, authorization states, and which privileged capabilities are real.
 - OEM gaming overlays (Nothing Game Mode, Samsung Game Booster, Xiaomi Game Turbo, Google Play
   Games) and any supported, reversible conflict handling.
 - Emulator front-ends, DroidDeck, and other open-source gaming environments for Portal.
@@ -600,17 +599,100 @@ declared, so no physical system-grant round trip was claimed.
   verification not performed; non-Nothing OEM behavior not verified; actual permission
   grant/revocation flows deferred; no production permission-request UI; no privileged-access
   integration.
-- 2.4F onward (Shizuku privileged access manager, OEM compatibility, access management UI,
-  integration) remain approved planned and are not started.
-- A shared capability model feeds Portal, Tools, Performance Center, and the availability system.
-- Introduce the shared Privileged Access Manager (Shizuku):
-  - optional; ARVEX works without it;
-  - detects availability and authorization;
-  - handles denial, revocation, and service disconnection;
-  - exposes capabilities through shared contracts;
-  - requires explicit approval before a system change and restores original values where possible;
-  - never claims unrestricted system access.
-- Performance Center, Game Bar, and later tools reuse this manager.
+- Task 2.4F.4A — Restricted privileged operation executor research and security design
+  (research complete, awaiting owner review, 2026-12-26): proposed narrow typed AIDL
+  UserService architecture, trust boundaries, UserService lifecycle, caller authentication
+  through kernel `Binder.getCallingUid()` with service-derived package UID, service identity
+  self-check plus server verification, typed operation contracts for four read-only raw
+  diagnostic operations, deny-by-default allowlists on both sides, fixed-path bounded resource
+  readers, execution lifecycle, no-queue single-flight concurrency, provisional timeouts,
+  64 KiB protocol response cap, typed failures, fail-closed production execution gate,
+  27-threat model, performance measurement plan, Android compatibility research, AIDL build
+  impact (`buildFeatures { aidl = true }` needed in 2.4F.4D), dependency verification
+  strategy, testing architecture, package structure and staged plan 2.4F.4B–2.4F.4F. Report:
+  `Docs/superpowers/specs/2026-12-26-task-2.4f4a-restricted-privileged-executor-research.md`.
+  ADR 0016 is now Accepted for the architecture direction (see Task 2.4F.4B below).
+  Research/documentation only: no production code, AIDL, UserService, dependency, Gradle,
+  manifest, permission or test change. Caller authentication, service identity, cleanup and
+  multi-user behavior require physical verification and block activation.
+- Task 2.4F.4B — Restricted privileged operation domain contracts (implemented and
+  regression-verified; reviewed and approved, 2026-12-27): pure Kotlin
+  `private privileged domain package/operation/` contracts for four candidate operations (stable
+  protocol codes 1–4, typed parameterless requests, raw result data with defensive copies
+  and bounded collections, immutable catalog, deny-by-default production gate and empty
+  production allowlist, fresh generation-bound access verification with primary-user-only
+  scope, provisional phase deadlines, concurrency policy one/zero, 64 KiB protocol ceiling
+  with per-operation limits, typed failures and phases, cancellation and transport
+  quarantine/cleanup semantics, transport and executor interfaces). No executor, transport,
+  AIDL, UserService, Parcelable, reader, timer, queue, wiring, dependency, Gradle, manifest,
+  permission or existing-domain change. Verification: 590 JVM tests pass (524 existing +
+  66 new operation-domain tests), 0 failures/errors/skipped; 111 existing privileged-access
+  JVM tests unchanged; combined privileged-package count 177; AndroidTest compilation,
+  lint (0 errors, 21 existing warnings) and debug assembly pass; no device test run.
+  Report: `Docs/superpowers/specs/2026-12-26-task-2.4f4b-privileged-operation-domain-contracts.md`.
+  ADR 0016 is Accepted for the architecture direction; physical security mechanisms remain
+  unverified and production execution remains disabled.
+- Task 2.4F.4C — Restricted privileged operation executor (implemented and
+  regression-verified; awaiting owner review, 2026-12-27): application-side
+  `private privileged data package/operation/` executor and fresh/current access-verification adapter
+  against the approved domain contracts. Admission checks the fixed disabled gate first, then
+  the immutable catalog, then one atomic in-flight slot; concurrent requests return `Busy` with
+  no queue or replay. Fresh verification runs before binding and immediately before dispatch;
+  a current-snapshot generation/time check runs after valid responses. Provisional phase
+  deadlines and structured cancellation are applied; caller cancellation propagates, local
+  timeouts return typed `Timeout`, and cleanup runs in `NonCancellable` with a bounded budget
+  before the slot is released. Session checks validate generation, protocol/catalog versions
+  and ADB-shell service identity; the reported-enabled flag is informational only. Response
+  validation checks request/operation echo, policy collection and label limits and a
+  conservative encoded-size upper bound. Production factory uses
+  `DisabledPrivilegedExecutionGate`, `PrivilegedOperationCatalog.production`, fail-closed
+  fallback verifier/transport and provisional deadlines; no enable switch, public injection
+  path or `AppContainer` wiring was added. No AIDL, UserService, transport implementation,
+  Parcelable, resource reader, real privileged operation, production consumer, dependency,
+  Gradle, manifest or permission change. Verification: 642 JVM tests pass (590 existing +
+  52 new), 0 failures/errors/skipped; existing 66 domain operation tests and 111 privileged
+  access tests unchanged; combined privileged packages 229; AndroidTest compilation, lint
+  (0 errors, 21 existing warnings) and debug assembly pass; no device test run. Report:
+  `Docs/superpowers/specs/2026-12-27-task-2.4f4c-restricted-executor.md`. Known Task 2.4F.4D
+  follow-ups: independent handshake timeout, exact Parcelable size enforcement, transport-owned
+  remote cancellation/quarantine evidence and explicit active request-context cancellation
+  state. Physical security mechanisms remain unverified and production execution remains
+  disabled.
+- Task 2.4F.4C.1 — Executor security and lifecycle refinement (implemented and
+  regression-verified; awaiting owner review, 2026-12-28): TDD hardening of the existing
+  restricted executor and pure Kotlin contracts with deterministic fakes. Adds executor-wide
+  quarantine, strict single-flight zero-queue admission, exact completion and service-process
+  recovery evidence with no bypass/replay/public reset, split binding and handshake transport
+  acquisition with partial-acquisition cleanup, dispatch-uncertainty coordination, cancellation
+  and cleanup shielding, fresh access verification before acquisition and dispatch,
+  response/session/generation/observation-time validation, sanitized provider failure text,
+  policy-bounded execution deadline, arbitrary monotonic deadline origin with saturating
+  overflow-safe addition, corrected 24 s provisional worst-case total, and removal of
+  unsupported CPU-frequency/thermal plausibility bounds from raw diagnostic contracts.
+  Production remains fixed-disabled with no enable switch, `AppContainer` wiring, AIDL,
+  UserService, Binder, Parcelable, reader/parser, manifest, permission, dependency or Gradle
+  change. Verification: 678 JVM tests pass (642 existing + 36 new), 0 failures/errors/skipped;
+  privileged-access 111 unchanged, operation-domain 67, restricted-executor data 87, combined
+  privileged packages 265; AndroidTest compilation, lint (0 errors, 21 existing warnings) and
+  debug assembly pass (61 fresh tasks, APK 36,436,223 bytes); no device test run. Report:
+  `Docs/superpowers/specs/2026-12-28-task-2.4f4c1-executor-security-lifecycle-refinement.md`.
+  Physical security mechanisms remain unverified and production execution remains disabled.
+- future privileged-access work (UserService/typed IPC, security and physical verification, final
+  regression) remain approved planned and not started. Read-only feasibility probes, final
+  integration, OEM compatibility and access management UI remain approved planned and not started.
+  Task 2.4F privileged-access work is suspended and separated from V1 at Task 2.4F-S3: the active
+  V1 line is independent of Shizuku and privileged access, and the suspended implementation is
+  preserved on branch `private development branch` (resume point **Task 2.4F.4D — UserService and
+  Typed IPC**). See ADR 0017 and the S3 separation report.
+- Task 2.4F privileged access (Shizuku research, domain, and integration) is suspended and
+  separated from V1 at Task 2.4F-S3. The research (2.4F.1), domain/state management (2.4F.2,
+  2.4F.2.1), and Shizuku integration (2.4F.3) were implemented on the suspended privileged line
+  and are preserved unchanged on branch `private development branch` with their reports under
+  `Docs/superpowers/specs/`. ADR 0015 and ADR 0016 remain the historical V2 records; ADR 0017
+  records the suspension decision. The active V1 line contains no Shizuku dependency, provider
+  declaration, package query, manifest entry, privileged runtime, or DI wiring, and no V1 feature
+  depends on privileged access. The privileged branch resume point is **Task 2.4F.4D — UserService
+  and Typed IPC** (not started).
 
 ## Phase 3 — Performance Center (V1 mandatory, foreground-first)
 
@@ -622,7 +704,6 @@ declared, so no physical system-grant round trip was claimed.
 - No background monitoring by default.
 - No claim of system-wide clock control; modes affect ARVEX behavior only.
 - No fabricated CPU/GPU temperatures or FPS.
-- Optional advanced capabilities only through the Privileged Access Manager.
 
 Exit criteria: every displayed value is measured and sourced; unavailable metrics are labeled;
 sampling stops when the screen is not visible.
@@ -642,8 +723,6 @@ sampling stops when the screen is not visible.
   - provide device-specific setup guidance;
   - prefer disabling a conflicting overlay rather than a whole service;
   - never disable an OEM service automatically;
-  - optional Shizuku management only for verified devices, with explicit confirmation and
-    restoration;
   - do not interfere with thermal management or manufacturer performance services.
 - Android has no universal default Game Bar role; do not claim ARVEX replaces system overlays
   universally.

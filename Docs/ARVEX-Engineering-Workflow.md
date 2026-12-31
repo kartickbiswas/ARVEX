@@ -16,7 +16,7 @@ guide and a canonical source disagree, the canonical source wins and this guide 
 Resolve conflicts in this order:
 
 1. Verified application code, build files, and command output.
-2. Approved ADRs in [`decisions/`](decisions/) (records 0001–0017; see the index).
+2. Approved ADRs in [`decisions/`](decisions/) (records 0001–0016; see the index).
 3. [`AGENTS.md`](../AGENTS.md) — canonical project instructions.
 4. Product, architecture, design, compatibility, and feature documents in `Docs/`.
 5. Official Android, Kotlin, Gradle, OpenCode, and vendor documentation for current API behavior.
@@ -228,13 +228,13 @@ server connected" into "the tool performed a successful device or browser action
 | Project configuration | `opencode.json` is project-local V2 config; session sharing disabled; no secrets or machine-specific absolute paths; `playwright_browser_run_code_unsafe` denied | Global config at `$HOME/.config/opencode/opencode.jsonc` holds only `experimental.mcp_apps`; do not edit global config without approval. |
 | Project agents/commands | `.opencode/agents/` (5 agents, all `model: None` inherited) and `.opencode/commands/` (6 commands); verified via `opencode-cli debug agents` and project-scoped `/api/agent` and `/api/command` | Shell deny rules are best-effort string checks, not a sandbox; read-only agents still rely on instruction discipline for non-patterned operations. |
 | Model inventory | Owner-selected active model `opencode/deepseek-v4.1-flash-free` (zero cost); API catalog advertises 509 models across 7 providers, including 9 zero-cost `opencode/*` models | No model or default was changed; non-`opencode/*` providers are advertised/configured but not verified accessible or free without invocation. Full inventory in [refinement spec §17](superpowers/specs/2026-12-27-opencode-final-environment-refinement.md#17-model-and-provider-inventory). |
-| Android build | Gradle 9.6.0, AGP 9.5.3, Kotlin 2.2.10, Compose BOM 2026.02.01, compile/target SDK 37, min SDK 29 | Recorded 2026-12-27 working-tree regression (historical environment evidence; that tree included later-suspended privileged work, ADR 0017): `BUILD SUCCESSFUL in 2m 23s` (61 tasks executed), 642 unit tests passed (0 failures/errors/skipped), lint 0 errors and 21 warnings, AndroidTest compilation and debug APK assembly passed; see migration spec §22 and refinement spec §19. |
+| Android build | Gradle 9.6.0, AGP 9.5.3, Kotlin 2.2.10, Compose BOM 2026.02.01, compile/target SDK 37, min SDK 29 | Fresh 2026-12-27 combined regression run, **inherited** by the environment refinement because no Android build input changed: `BUILD SUCCESSFUL in 2m 23s` (61 tasks executed), 642 unit tests passed (0 failures/errors/skipped), lint 0 errors and 21 warnings, AndroidTest compilation and debug APK assembly passed; see migration spec §22 and refinement spec §19. |
 | JDK | User-local Temurin **25.0.3+9** at `$HOME/.jdks/temurin-25` | `JAVA_HOME` must be set explicitly per command; no system JDK is installed. |
 | Android SDK | User-local SDK at `$HOME/Android/Sdk`: platforms `android-36` and `android-37.0`, build-tools 36.0.0, platform-tools 37.0.3 (ADB 1.0.41), `cmdline-tools/latest` (`sdkmanager`, `avdmanager`), emulator, and system image `android-37.0` | No AVD is configured; emulator verification is unavailable. |
 | Device runtime | No local ADB device attached (`adb devices -l` empty) | Nothing A069 previously verified on Windows with Android 17 / API 37; device checks are pending on Linux. |
 | Emulator | `avdmanager list avd` empty; no booted emulator | Do not claim emulator verification. |
 | Browser tooling | Playwright MCP connected and functional with user-local official Playwright Chromium (`$HOME/.cache/ms-playwright/chromium-1259`, Chrome for Testing 160.0.8195.19), headless isolated mode, blocked service workers | No system browser or `sudo` was used; do not connect to a personal browser profile. |
-| Git | Initialized: branch `master`; no remote; one stale prunable Windows worktree entry remains | Preserve uncommitted work; do not commit, push, prune, reset, or discard without approval. |
+| Git | Initialized: branch `master` at `501b035`; no remote; uncommitted Task 2.4F work and migration edits present; one stale prunable Windows worktree entry remains | Preserve uncommitted work; do not commit, push, prune, reset, or discard without approval. |
 
 ## 8. Build and verification commands
 

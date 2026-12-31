@@ -50,8 +50,6 @@ implementation details stay explicit in the record.
 | 0012 | Standard device information provider | Accepted (Task 2.4C) |
 | 0013 | Shared capability registry | Accepted (Task 2.4D and 2.4D.1 complete, 2026-12-19) |
 | 0014 | Shared permission manager | Accepted (Task 2.4E complete and locally committed, 2026-12-19) |
-| 0015 | Optional privileged access and Shizuku integration | Suspended for active V1; preserved unchanged on `private development branch` (ADR 0017) |
-| 0016 | Restricted privileged operation executor and typed IPC | Suspended for active V1; preserved unchanged on `private development branch` (ADR 0017) |
-| 0017 | Independent V1 and privileged-access suspension | Accepted (privileged-access suspension record, 2026-12-31) |
 | 0015 | Optional privileged access and Shizuku integration | Accepted (direction approved; Task 2.4F.3 implemented and regression-verified, partially physically verified, awaiting owner review, 2026-12-26) |
 | 0016 | Restricted privileged operation executor and typed IPC | Accepted (architecture direction approved; Task 2.4F.4B domain contracts approved; Task 2.4F.4C restricted executor implemented, awaiting owner review, 2026-12-27; Task 2.4F.4C.1 executor security and lifecycle refinement implemented, regression-verified and awaiting owner review, 2026-12-28; production execution disabled, physical verification pending) |
+| 0017 | Independent V1 and privileged-access suspension | Accepted (privileged-access suspension record, 2026-12-31) |

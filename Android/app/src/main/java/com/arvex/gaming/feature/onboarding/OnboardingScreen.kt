@@ -76,9 +76,6 @@ const val OnboardingTestTag: String = "arvex.onboarding"
 /** Test tag of the step indicator. */
 const val OnboardingStepsTestTag: String = "arvex.onboarding.steps"
 
-/** Test tag of the Advanced device tools card, which has no PermissionKind. */
-const val OnboardingAdvancedToolsTestTag: String = "arvex.onboarding.permission.advanced"
-
 /** Test tag of one permission card. */
 fun onboardingPermissionTestTag(kind: PermissionKind): String =
     "arvex.onboarding.permission.${kind.name.lowercase()}"
@@ -506,14 +503,6 @@ private fun ColumnScope.PermissionsStep(
                 modifier = Modifier.testTag(
                     onboardingPermissionTestTag(PermissionKind.NOTIFICATIONS),
                 ),
-            )
-            SetupCard(
-                title = stringResource(R.string.onboarding_shizuku_title),
-                subtitle = stringResource(R.string.onboarding_shizuku_subtitle),
-                iconRes = R.drawable.arvex_nav_tools,
-                pill = stringResource(R.string.onboarding_permission_coming_soon),
-                compact = compact,
-                modifier = Modifier.testTag(OnboardingAdvancedToolsTestTag),
             )
         },
     )

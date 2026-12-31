@@ -9,7 +9,10 @@
   [OpenCode migration and environment specification](2026-12-27-opencode-migration-and-development-environment.md)
   and the [final environment refinement specification](2026-12-27-opencode-final-environment-refinement.md)
   for the current baseline. The build/test/MCP facts below are preserved as the historical record.
-  Privileged-access work is suspended and preserved separately (ADR 0017).
+  Task 2.4F.4C.1 (Executor Security and Lifecycle Refinement) is implemented, regression-verified
+  and awaiting owner review (2026-12-28); see the
+  [Task 2.4F.4C.1 specification](2026-12-28-task-2.4f4c1-executor-security-lifecycle-refinement.md).
+  Task 2.4F.4D (UserService and Typed IPC) has not been started and must wait for owner review.
 
 ## 1. Linux environment summary
 
