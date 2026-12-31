@@ -1,8 +1,8 @@
 # Security Policy
 
 ARVEX is under active development and is not described as production-ready or publicly released.
-Reports should not include secrets, credentials, private signing material, or exploit details
-that could affect users.
+Use this policy for vulnerabilities affecting ARVEX source, Android application behavior,
+permissions, local data handling, or security-sensitive integrations.
 
 ## Reporting a vulnerability
 
@@ -18,8 +18,22 @@ Please include only enough information to reproduce the issue:
 
 - ARVEX version or commit
 - Android version and device or emulator type
-- Reproduction steps
+- Reproduction steps in a test or development environment
 - Observed impact
-- Relevant logs with secrets and personal information removed
+- Relevant logs with secrets, credentials, tokens, and personal information removed
+- Any permission or configuration required to reproduce the issue
 
-Do not test credentials or attempt to access accounts, devices, or data that do not belong to you.
+Do not test credentials, access accounts or devices you do not own, modify user data, or attempt
+privilege escalation outside an explicitly authorized test environment.
+
+## Disclosure
+
+- Do not publish an exploit or vulnerability before the maintainer has had a reasonable opportunity
+  to investigate and coordinate remediation.
+- Do not disclose private signing material or other sensitive information.
+- A discovery report should distinguish reproducible findings from speculation.
+
+## After publication
+
+The repository owner should enable GitHub private vulnerability reporting and verify that the
+repository's reporting controls are visible and functioning.

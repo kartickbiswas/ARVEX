@@ -1,42 +1,56 @@
 # Third-Party Notices
 
-This repository includes or references third-party software and resources. Their licenses and
-copyright notices remain separate from the all-rights-reserved notice for original ARVEX material.
+This repository contains original ARVEX materials and third-party software or resources.
+Third-party licenses remain separate from the all-rights-reserved notice for original ARVEX
+material.
 
-## Android and build dependencies
+## Android dependencies and build tools
 
-The project uses open-source Kotlin, AndroidX, Compose, Material 3, JUnit, Espresso, Gradle, and
-Android Gradle Plugin components. Applicable Apache-2.0 or EPL-1.0 terms apply to the relevant
-components and must be preserved with redistributed binaries or source distributions.
+The project uses:
 
-See [Open-Source References](Docs/ARVEX-Open-Source-References.md) for the dependency and
-license summary. The Android Gradle dependency lock or resolved dependency tree should be checked
-before each release to confirm transitive obligations.
+- Kotlin, AndroidX, Jetpack Compose, Material 3, Gradle, and Android Gradle Plugin components.
+- Navigation Compose, Lifecycle, DataStore Preferences, Room, and Kotlin Coroutines.
+- JUnit 4 and AndroidX Test/Espresso testing components.
 
-## Development skills
+Their applicable Apache-2.0 or EPL-1.0 obligations apply to redistributed binaries or source
+components. See [Open-Source References](Docs/ARVEX-Open-Source-References.md) for the
+project-maintained dependency summary.
 
-Audited third-party skills are documented in
+## Vendored development tools and skills
+
+The repository includes audited third-party development skills. Their upstream licenses and
+attribution records are documented in
 [Third-Party Skill Notices](.agents/skills/THIRD_PARTY-NOTICES.md). Upstream MIT licenses are
-stored in the corresponding skill directories.
+stored in the corresponding skill directories where applicable.
 
 Do not describe third-party skill resources as owned or authored by ARVEX.
 
+## Fonts
+
+ARVEX currently uses the Android system font and does not bundle a custom typeface. If a custom
+font is added later, its licence and attribution requirements must be reviewed before
+redistribution.
+
 ## Artwork and visual assets
 
-Original ARVEX artwork, bundled artwork, screenshots, and external game artwork must not be
-redistributed without confirming ownership or permission.
+ARVEX must not redistribute an asset without confirmed ownership or documented permission.
+Public availability is not a redistribution licence.
 
-The project records the current artwork policy in
-[Artwork Licensing](Docs/ARVEX-Artwork-Licensing.md). No external publisher artwork is approved
-for bundling solely because it is publicly visible.
+The project records the artwork policy in
+[Artwork Licensing](Docs/ARVEX-Artwork-Licensing.md). No external publisher artwork is treated as
+cleared solely because it is publicly visible.
 
-## Attribution status
+## Trademarks and platform marks
 
-Attribution and redistributable-license status has not been established for every visual asset
-currently present in the repository. Brand assets and device-review screenshots require an
-ownership and publication-rights decision before public release.
+Names and logos for Steam, Epic Games, Google, Microsoft, Valve, and other platforms remain the
+property of their respective owners. Their appearance in implementation or documentation does not
+indicate sponsorship or affiliation.
 
-The repository also contains project-owned vector icons and application screenshots. These are
-separate from third-party Steam, Epic, and other platform marks. Bundled platform marks require
-owner confirmation or documented permission before they are presented as redistributable ARVEX
-assets.
+Redistribution clearance has not been established for:
+
+- The composite `UI Reference Images/ARVEX Gaming UI Showcase.png` asset.
+- Tracked or untracked AI-generated images identified as ChatGPT outputs.
+- The custom Steam and Epic platform vector icons in `Android/app/src/main/res/drawable/`.
+- Other developer review imagery with no recorded provenance or permission.
+
+These assets are not represented as cleared for public redistribution.
