@@ -16,6 +16,8 @@ local.properties
 
 # --- Android Studio / IntelliJ local state ---
 # Shared settings such as compiler.xml, gradle.xml and runConfigurations.xml stay tracked.
+**/.idea/
+.idea/
 **/.idea/workspace.xml
 **/.idea/tasks.xml
 **/.idea/usage.statistics.xml
@@ -34,6 +36,8 @@ local.properties
 *.jks
 *.keystore
 *.p12
+*.apk
+*.aab
 *.pem
 *.key
 keystore.properties
@@ -41,6 +45,12 @@ secrets.properties
 .env
 .env.*
 *.env
+*.log
+*.trace
+*.dmp
+*.bundle
+**/[private external backup directory]/
+**/attachments/
 
 # --- Operating system files ---
 .DS_Store
