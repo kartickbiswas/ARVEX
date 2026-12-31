@@ -133,7 +133,7 @@ to make an environment check pass.
   performance improvements. Any graph must plot real samples with real axes and labels.
 - Follow [`Docs/ARVEX-Design-System.md`](Docs/ARVEX-Design-System.md) and `UI Reference Images/`;
   when a reference conflicts with approved direction, approved direction wins. Record durable
-  decisions in `Docs/decisions/` without rewriting approved ADRs (0001–0016; see the index).
+  decisions in `Docs/decisions/` without rewriting approved ADRs (0001–0017; see the index).
 - Follow current Android development best practices and official Android guidance. Keep UI,
   domain/business logic, and data layers separated. Do not put business logic in composables or
   activities. Use lifecycle-aware state (`ViewModel`, `collectAsStateWithLifecycle`,
