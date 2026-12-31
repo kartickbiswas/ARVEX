@@ -7,10 +7,9 @@ description: Safe Git practice for the ARVEX repository: branches, commits, revi
 
 ## Current state
 
-The repository is **not initialized** as of the environment setup. Do not run `git init`,
-`git commit`, or add a remote without the owner's approval. When asked to initialize, propose
-the layout first (single root repository containing `Android/`, `Docs/`, assets, and agent
-configuration) and add a root `.gitignore` before the first commit.
+The repository is **initialized** (`master`, no remote). Do not add a remote, create a
+worktree, or prune worktree metadata without the owner's approval. Never commit
+automatically.
 
 ## Rules
 

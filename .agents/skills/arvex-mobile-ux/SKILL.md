@@ -9,7 +9,8 @@ description: Design and review ARVEX screen flows for a five-destination Android
 
 Exactly five top-level destinations, always in this order:
 
-1. **Home** — recently played, installed games, performance overview, discover, suggested games.
+1. **Home** — featured banner, recently played, installed games, performance overview, suggested
+   games.
 2. **Game Space** — library, collections, favorites, game management.
 3. **Portal** — emulators, PC streaming/remote play, Steam and supported PC sources, Linux/desktop
    environments where supported.
@@ -31,13 +32,15 @@ Rules:
 
 ## Home
 
-- Home has exactly five sections, in this order: Recently Played, Installed Games, Performance
-  Overview, Discover, Suggested Games. There is **no Featured/hero section**.
+- Home has a header and five content areas, in this order: **Featured banner**, Recently Played,
+  Installed Games, Performance Overview, Suggested Games. There is **no Discover section**.
+- The Featured banner uses the bundled local editorial catalog: manual swipe only, no automatic
+  rotation, no ads or sponsored placement, and hides itself when no valid item exists (ADR 0010).
 - Recently Played and Installed Games are **artwork-only**. Do not put visible game names,
   subtitles, or nested cards under them. Game names must remain available through accessibility
   descriptions, and missing artwork uses a fallback icon.
-- Discover and Suggested Games may show artwork, title, and a short description from a documented,
-  legitimate source. No sponsored or paid placement.
+- Featured and Suggested Games may show approved artwork, title, and a short description from a
+  documented, legitimate source with recorded provenance. No sponsored or paid placement.
 - Performance Overview shows only measured values with a clear "unavailable" state. Never show
   a fake percentage or animated graph with invented data.
 - Empty states: explain how to add or play a game; do not show fabricated sample games.

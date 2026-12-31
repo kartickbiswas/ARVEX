@@ -7,7 +7,7 @@ description: End-to-end workflow for implementing an ARVEX feature within approv
 
 ## Before coding
 
-1. Read `.pi/APPEND_SYSTEM.md`, the relevant `Docs/` files, and the affected source files.
+1. Read `AGENTS.md`, the relevant `Docs/` files, and the affected source files.
 2. Confirm the feature belongs to an approved destination: Home, Game Space, Portal, Store, or
    Tools — and, for V1, whether it is one of Game Space, Performance Center, or Gaming Bar.
 3. Check platform constraints: permissions, API level, package visibility, overlay, capture,
@@ -31,13 +31,16 @@ description: End-to-end workflow for implementing an ARVEX feature within approv
 
 ## Verification
 
-```powershell
-$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-cd D:\ARVEX\Android
-.\gradlew.bat :app:assembleDebug
-.\gradlew.bat :app:testDebugUnitTest
-.\gradlew.bat :app:lintDebug
+```bash
+export JAVA_HOME="$HOME/.jdks/temurin-25"
+export ANDROID_HOME="$HOME/Android/Sdk"
+cd Android
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
+./gradlew :app:lintDebug
 ```
+
+On Windows, use `gradlew.bat` with the same task names.
 
 - Report actual results, including failures and warnings.
 - If a device is available, run the feature and check logcat; state what was tested on-device

@@ -1,8 +1,21 @@
 # ARVEX Skills
 
-Shared skills live here and are auto-discovered by the active coding agent (`.agents/skills`
-compatibility path). Each skill is a directory containing `SKILL.md` with frontmatter. The
-directory name is the skill ID; OpenCode does not use the frontmatter `name` as the ID.
+Shared skills live here and are auto-discovered by OpenCode through the `.agents/skills`
+compatibility path. Each skill is a directory containing `SKILL.md` with `name` and
+`description` frontmatter. The directory name is the skill ID; OpenCode does not use the
+frontmatter `name` as the ID.
+
+Verified on 2026-12-27 with OpenCode 2.6.7: the active catalog listed all 30 project skills,
+every project skill had valid `SKILL.md` frontmatter, and representative skills loaded through
+the real `skill` tool. The 2026-12-27 refinement audit also verified all 190 non-cache files and
+41 scripts (30 skills) are LF-only with zero CR bytes, including the four previously reported
+scripts (identical to `HEAD`, shell/Python/JavaScript syntax checks passed; they were already
+clean from the 2026-12-26 cleanup). See
+[`Docs/superpowers/specs/2026-12-27-opencode-migration-and-development-environment.md`](../../Docs/superpowers/specs/2026-12-27-opencode-migration-and-development-environment.md)
+and the
+[`final refinement specification`](../../Docs/superpowers/specs/2026-12-27-opencode-final-environment-refinement.md).
+The canonical project instructions are in [`../../AGENTS.md`](../../AGENTS.md);
+`.pi/APPEND_SYSTEM.md` is retained only as a legacy compatibility pointer.
 
 ## Project-authored skills
 
@@ -53,7 +66,9 @@ verification record.
 | `writing-skills` | [obra/superpowers](https://github.com/obra/superpowers) | Author and verify new skills |
 
 The Git-dependent skills (`using-git-worktrees`, `finishing-a-development-branch`) are installed
-but cannot be exercised in this repository until the project owner approves Git initialization.
+but not exercised in this environment: the repository is initialized (`master`, no remote) with
+uncommitted work, and creating worktrees or finishing branches requires explicit owner approval.
+Do not prune the existing stale prunable worktree entry.
 
 ## Not installed
 
@@ -71,6 +86,7 @@ but cannot be exercised in this repository until the project owner approves Git 
 2. Include `name` and a specific `description` in frontmatter; keep the directory name as the ID.
 3. Keep instructions actionable and scoped; put reference material in adjacent files.
 4. Record the source, commit, and license in `THIRD_PARTY-NOTICES.md` and this README.
-5. Verify discovery and loadability after saving. The active host may advertise only a subset of
-   the directory, so also test explicit selection by exact skill ID.
+5. Verify discovery and loadability after saving through OpenCode and explicit selection by exact
+   skill ID.
 6. Do not overwrite an existing skill with the same ID without an explicit decision.
+7. Keep `AGENTS.md` canonical; do not add rules to the legacy `.pi/APPEND_SYSTEM.md` pointer.

@@ -36,10 +36,13 @@ Do not add tests that assert implementation details, and do not delete tests to 
 
 ## Commands
 
-```powershell
-$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-.\gradlew.bat :app:testDebugUnitTest
-.\gradlew.bat :app:connectedDebugAndroidTest   # requires a running device/emulator
+```bash
+export JAVA_HOME="$HOME/.jdks/temurin-25"
+export ANDROID_HOME="$HOME/Android/Sdk"
+./gradlew :app:testDebugUnitTest
+./gradlew :app:connectedDebugAndroidTest   # requires a running device/emulator
 ```
+
+On Windows, use `gradlew.bat` with the same task names.
 
 If no device is available, say so and report instrumented tests as not run.

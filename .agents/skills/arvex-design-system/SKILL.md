@@ -7,8 +7,9 @@ description: Apply the ARVEX dark gaming design language consistently across Com
 
 Source of truth: `Docs/ARVEX-Design-System.md` and `UI Reference Images/`.
 The reference images are visual inspiration; the approved product direction in
-`.pi/APPEND_SYSTEM.md` overrides any conflict (for example, navigation must stay at five
-destinations, Home game rows are icon-only, and there is no Featured section).
+`AGENTS.md` and the ADRs overrides any conflict (for example, navigation must stay at five
+destinations, Home game rows are icon-only, and Home uses the approved Featured banner without
+a Discover section).
 
 ## Status of tokens
 
@@ -65,15 +66,18 @@ A custom font requires license, size, and rendering review.
 
 ## Home composition rules
 
-- Home has exactly five sections, in this order: Recently Played, Installed Games, Performance
-  Overview, Discover, Suggested Games. There is **no Featured/hero section**.
+- Home has a header and five content areas, in this order: **Featured banner**, Recently Played,
+  Installed Games, Performance Overview, Suggested Games. There is **no Discover section**.
+- **Featured banner**: fixed-height editorial carousel from the bundled local editorial catalog;
+  manual swipe only, no automatic rotation, no ads or sponsored placement, and hidden when no
+  valid item exists (ADR 0010).
 - **Recently Played**: horizontally scrolling row of game artwork only. No visible names, no
   nested cards, no metadata rows. Expose the game name through `contentDescription`.
 - **Installed Games**: grid or row of icons/logos only. No visible names, no nested containers.
   Expose names through `contentDescription`.
 - Missing artwork: use the approved fallback icon with no visible name.
-- **Discover** and **Suggested Games**: rich artwork, title, and short description allowed from a
-  documented, legitimate source.
+- **Featured** and **Suggested Games**: approved artwork, title, and short description allowed
+  from a documented, legitimate source with recorded provenance.
 - Do not add advertisements, sponsored rows, paid placement, or fabricated availability.
 - Empty states explain how content appears; never show sample games as if installed.
 

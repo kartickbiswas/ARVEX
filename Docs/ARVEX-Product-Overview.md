@@ -1,13 +1,13 @@
 # ARVEX — Product Overview
 
-**Status:** Phase 0 direction approved. The Phase 1 app shell, theme, navigation, and design-system
-components exist; Home composition and all product features are not started. Items
+**Status:** Phase 0 direction approved. Phase 1 implementation is in progress: Tasks through 2.4E
+are committed. Privileged-access work is suspended and preserved separately (ADR 0017). Items
 marked **Proposed**, **Unverified**, or **Deferred** are not approved scope.
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-27
 
 ## Identity
 
-- **Product:** ARVEX — Beyond Gaming
+- **Product:** ARVEX — Beyond Games
 - **Platform:** Android (native)
 - **Positioning:** A complete Android gaming companion: play, monitor, control.
 - **Technical baseline:** Kotlin, Jetpack Compose, Material 3; `minSdk` 29.
@@ -40,20 +40,21 @@ On compact widths, the navigation label for Game Space is **Games**; the destina
 icon-only navigation rail; a compact-height window, such as a phone in landscape, uses a narrower
 icon-only rail. Navigation is based on window size classes, not device orientation.
 
-## Home (Approved)
+## Home (Approved; ADR 0010)
 
-Home is a gaming-launcher dashboard: a compact branded header, a cinematic featured banner, and
-exactly five sections in this order:
+Home is a gaming-launcher dashboard: a compact branded header and five content areas in this
+order:
 
-1. **Recently Played**
-2. **Installed Games**
-3. **Performance Overview**
-4. **Discover**
+1. **Featured banner**
+2. **Recently Played**
+3. **Installed Games**
+4. **Performance Overview**
 5. **Suggested Games**
 
-The featured banner is a presentation surface, not a sixth section. It shows the most recent
-ARVEX-launched game, or the ARVEX branded fallback while no such game exists. It has no Play action
-without a real launch target, and it is never a sponsored placement.
+The Featured banner uses the bundled local editorial catalog. It advances by manual swipe only,
+never auto-rotates, hides itself when no valid item exists, and is never a sponsored placement. It
+shows no invented game title, artwork, metadata, or Play action; a Play action appears only with a
+real launch target, and an item with no action is not clickable.
 
 Rules:
 
@@ -61,9 +62,10 @@ Rules:
   no metadata rows, and no nested mini-cards or decorative containers.
 - Game names remain available to accessibility services (TalkBack) for icon-only tiles.
 - A suitable fallback icon is shown when artwork is missing.
-- **Discover** and **Suggested Games** may use rich artwork, titles, and descriptions.
-- Discover and Suggested Games must use a documented, legitimate content source. No sponsored or
-  paid placement.
+- **Featured banner** and **Suggested Games** may use rich artwork, titles, and descriptions.
+- The Featured banner uses the bundled local editorial catalog (ADR 0010). Suggested Games must
+  use a documented, legitimate content source; until that source is approved, show an honest
+  empty state. No sponsored or paid placement.
 - Never fabricate game availability, recommendations, prices, or offers.
 - Recently Played initially tracks **ARVEX-initiated launches only**. System-wide usage tracking
   requires a future Usage Access decision and is not approved.
@@ -164,8 +166,9 @@ All five destinations remain part of the product direction even where V1 depth d
   **Unresolved.**
 - Dependency alignment scope and versions. **Unresolved.**
 - Whether future Usage Access is acceptable for system-wide Recently Played. **Unresolved.**
-- Discover/Suggested Games content source, licensing, and moderation. **Unresolved.** Home shows
-  honest empty states until approved.
+- Suggested Games content source, licensing, and moderation. **Unresolved.** The Featured banner
+  uses the bundled local editorial catalog (ADR 0010); Suggested Games shows an honest empty
+  state until its source is approved.
 - Store commercial provider, Google Play billing applicability, publisher agreements, tax,
   refunds, and regional availability. **Unresolved / Blocked.**
 - Background performance monitoring beyond foreground-first behavior. **Unresolved.**

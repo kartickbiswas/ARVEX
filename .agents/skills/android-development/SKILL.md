@@ -8,16 +8,19 @@ description: Build, run, and extend the ARVEX Android app safely; covers the ver
 ## Environment (verified)
 
 - Run Gradle from `Android/`, never from the repository root.
-- `JAVA_HOME` must point to `C:\Program Files\Android\Android Studio\jbr` (OpenJDK 25)
+- `JAVA_HOME` must point to a JDK 25 installation (on Linux, the user-local Temurin 25)
   when the machine's `java` is not on `PATH`.
 - Gradle wrapper 9.6.0, AGP 9.5.3, Kotlin 2.2.10, Compose BOM 2026.02.01.
 - `compileSdk`/`targetSdk` 37, `minSdk` 29, namespace `com.arvex.gaming`.
 
-```powershell
-$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-.\gradlew.bat :app:assembleDebug
-.\gradlew.bat :app:testDebugUnitTest
+```bash
+export JAVA_HOME="$HOME/.jdks/temurin-25"
+export ANDROID_HOME="$HOME/Android/Sdk"
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
 ```
+
+On Windows, use `gradlew.bat` with the same task names.
 
 Prefer `assembleDebug` for compile verification and `lintDebug` before declaring a task done.
 Do not bump AGP, Kotlin, Gradle, or SDK versions as part of an unrelated change.

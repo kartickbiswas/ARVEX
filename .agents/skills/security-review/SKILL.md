@@ -46,6 +46,6 @@ description: Review ARVEX Android security and privacy: permissions, exported co
 
 ## Verification
 
-- `.\gradlew.bat :app:lintDebug` and review security-related lint findings.
+- `./gradlew :app:lintDebug` (or `gradlew.bat` on Windows) and review security-related lint findings.
 - Check the merged manifest for unexpected permissions and exported components.
 - Report unresolved risks rather than silently accepting them.

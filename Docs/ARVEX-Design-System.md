@@ -3,7 +3,7 @@
 **Status:** Phase 0 direction accepted (dark-only V1, dynamic color disabled, semantic Material 3
 roles, adaptive navigation). Exact brand value and accessible accent remain provisional pending
 verification.
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-27
 
 The reference images in `UI Reference Images/` define the visual target: near-black surfaces,
 restrained crimson accent, compact typography, content-first layout. They are mood boards, not
@@ -204,7 +204,7 @@ Proposed responsive starting points (validate in Phase 1):
 
 - Home Recently Played: one horizontal row on all widths; show more items as width grows.
 - Installed Games: 3 columns compact, 4–5 medium, 6 expanded.
-- Discover: 1 column compact, 2 medium, 3 expanded.
+- Featured banner: full-width carousel within the content max width; height per §8.
 - Suggested Games: 2 columns compact, 3 medium, 4 expanded.
 - Max content width: ~1200 dp on expanded; do not stretch cards edge to edge.
 - Artwork keeps a fixed aspect ratio and uses `ContentScale.Crop`; do not stretch.
@@ -270,8 +270,9 @@ action appears only with a real launch target, and an item with no action is not
 - Game names for icon-only tiles are exposed to TalkBack, not shown visually.
 - No visible text labels under Recently Played or Installed Games artwork.
 - No nested mini-cards or decorative containers around game icons.
-- Discover and Suggested Games must use a documented, legitimate content source. Until that source
-  is approved, show an honest empty state.
+- The Featured banner uses the bundled local editorial catalog (ADR 0010). Suggested Games must use
+  a documented, legitimate content source. Until a Suggested Games source is approved, show an
+  honest empty state.
 - Never fabricate game availability, recommendations, prices, or offers.
 - Empty states explain how content appears; they do not show sample games.
 

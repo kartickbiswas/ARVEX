@@ -20,12 +20,14 @@ Never claim a fix works without running the reproduction.
 
 ## Android diagnostics
 
-```powershell
+```bash
 adb logcat -d -v time *:E
 adb shell dumpsys activity activities
 adb shell dumpsys package com.arvex.gaming
-.\gradlew.bat :app:assembleDebug --stacktrace --info
+./gradlew :app:assembleDebug --stacktrace --info
 ```
+
+On Windows, use `gradlew.bat` with the same task names.
 
 - Build failures: read the first error, not the last; run with `--stacktrace` only when needed.
 - Compose issues: use Layout Inspector, recomposition counts, and `Modifier.testTag`.

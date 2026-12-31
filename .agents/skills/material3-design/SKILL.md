@@ -40,8 +40,8 @@ description: Apply Material 3 correctly in ARVEX while preserving the branded da
 
 ## Typography and spacing
 
-- Use a compact type scale with clear roles: display for rare large brand moments (not a Home
-  Featured section), headline for screen titles, title for sections, body for content, label for
+- Use a compact type scale with clear roles: display for rare large brand moments (not the Home
+  Featured banner), headline for screen titles, title for sections, body for content, label for
   controls.
 - Use a 4/8 dp spacing grid. Section spacing should be consistent across screens.
 - Support font scaling up to 200% without clipping; avoid fixed-height text containers.

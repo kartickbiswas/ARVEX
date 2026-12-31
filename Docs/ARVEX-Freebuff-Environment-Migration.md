@@ -1,7 +1,10 @@
 # ARVEX — Freebuff Environment Migration
 
-**Status:** Migration record. Configuration only. No application code, resource, Gradle,
-manifest, architecture, or navigation change was made.
+**Status:** Historical migration record. Freebuff is no longer the primary development agent;
+OpenCode 2.6.7 was restored on 2026-12-27. See
+[`superpowers/specs/2026-12-27-opencode-migration-and-development-environment.md`](superpowers/specs/2026-12-27-opencode-migration-and-development-environment.md).
+Configuration only. No application code, resource, Gradle, manifest, architecture, or navigation
+change was made.
 **Date:** 2026-12-11
 **Source environment:** OpenCode (`opencode.json`, schema `https://opencode.ai/config.json`).
 **Target environment:** Freebuff Desktop 0.0.211.

@@ -14,9 +14,11 @@ Resolve conflicts in this order:
 
 1. Verified code, build files, and command output.
 2. Approved ADRs in `Docs/decisions/`.
-3. `.pi/APPEND_SYSTEM.md` and `AGENTS.md`.
+3. `AGENTS.md` (canonical project instructions).
 4. Existing documentation in `Docs/`.
 5. External vendor documentation, used only for current API or tool behavior.
+
+`.pi/APPEND_SYSTEM.md` is a legacy compatibility pointer, not a second source of truth.
 
 If two project sources disagree, do not silently choose one. Record the conflict, identify the
 affected files, and ask for a decision when the resolution would change approved behavior.
@@ -25,8 +27,8 @@ affected files, and ask for a decision when the resolution would change approved
 
 | Document type | Location | Rule |
 | --- | --- | --- |
-| Permanent agent rules | `.pi/APPEND_SYSTEM.md` | Canonical; edit only when project-wide rules change |
-| Agent entry point | `AGENTS.md` | Short orientation and links; no duplicated policy |
+| Permanent agent rules | `AGENTS.md` | Canonical; edit only when project-wide rules change |
+| Legacy instruction pointer | `.pi/APPEND_SYSTEM.md` | Compatibility pointer only; never add rules here |
 | Architecture | `Docs/ARVEX-Architecture.md` | Describe implemented structure and approved boundaries |
 | Design system | `Docs/ARVEX-Design-System.md` | Tokens, components, and approved visual direction |
 | Feature specification | `Docs/` | Scope, states, acceptance criteria, dependencies, exclusions |
@@ -39,7 +41,7 @@ of creating a second explanation of the same subject.
 
 ## Decision records
 
-- ADRs `0001` through `0008` are approved. Do not rewrite, renumber, or delete them.
+- Approved ADRs are listed in `Docs/decisions/README.md`. Do not rewrite, renumber, or delete them.
 - A new ADR is warranted for a durable architectural choice with meaningful alternatives,
   consequences, or migration cost.
 - Use `Status: Proposed` until the user approves it. Do not present a proposal as accepted.
@@ -76,7 +78,7 @@ of creating a second explanation of the same subject.
 
 1. Identify the document type and its canonical location.
 2. Read the current document and the code or configuration it describes.
-3. Check relevant ADRs and `.pi/APPEND_SYSTEM.md` for constraints.
+3. Check relevant ADRs and `AGENTS.md` for constraints.
 4. Draft only the requested scope; do not document planned behavior as implemented.
 5. Verify commands and links; mark anything that could not be checked.
 6. Update the nearest index or cross-reference when adding a document.
