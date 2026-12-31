@@ -1621,8 +1621,8 @@ private fun platformLabelRes(platformId: PlatformId): Int = when (platformId) {
 
 private fun platformIconRes(platformId: PlatformId): Int = when (platformId) {
     PlatformId.Android -> R.drawable.arvex_icon_android
-    PlatformId.Steam -> R.drawable.arvex_icon_steam
-    PlatformId.Epic -> R.drawable.arvex_icon_epic
+    PlatformId.Steam -> R.drawable.arvex_icon_platform_other
+    PlatformId.Epic -> R.drawable.arvex_icon_platform_other
     PlatformId.Emulators -> R.drawable.arvex_icon_emulator
     else -> R.drawable.arvex_icon_platform_other
 }

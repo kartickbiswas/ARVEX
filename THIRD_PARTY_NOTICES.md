@@ -48,9 +48,10 @@ indicate sponsorship or affiliation.
 
 Redistribution clearance has not been established for:
 
-- The composite `UI Reference Images/ARVEX Gaming UI Showcase.png` asset.
-- Tracked or untracked AI-generated images identified as ChatGPT outputs.
-- The custom Steam and Epic platform vector icons in `Android/app/src/main/res/drawable/`.
+- The previously tracked composite UI reference asset and identified ChatGPT image.
 - Other developer review imagery with no recorded provenance or permission.
 
 These assets are not represented as cleared for public redistribution.
+The previously identified composite UI reference, ChatGPT image, and custom Steam and Epic
+vector icons are excluded from the public-facing Git history. Steam and Epic platform
+identifiers remain supported and use a neutral generic platform icon.
