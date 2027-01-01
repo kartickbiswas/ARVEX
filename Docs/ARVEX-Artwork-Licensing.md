@@ -1,8 +1,7 @@
 # ARVEX — Artwork licensing record
 
-**Status:** Policy recorded 2026-12-14 (ADR 0010). Retained asset provenance and
-Android reuse conditions were reviewed 2026-12-31.
-**Last updated:** 2026-12-31
+**Status:** Policy recorded 2026-12-14 (ADR 0010). No external artwork is bundled yet.
+**Last updated:** 2027-01-01
 
 This file records which artwork ARVEX may bundle, what evidence exists, and what is still missing.
 It is the reviewer's check that no asset was bundled because it was merely easy to find.
@@ -21,49 +20,6 @@ restrictions. Public availability is not a licence. Editorial press-kit permissi
 cover redistribution inside an app.
 
 Constraints: no runtime artwork API, no embedded API keys or secrets, no paid service, no backend.
-
-## Retained branding and launcher assets
-
-The owner confirms that the ARVEX branding was AI-generated specifically for the
-ARVEX project. The retained branding files are:
-
-- `Android/app/src/main/res/drawable-nodpi/arvex_brand_lockup.png`
-- `Icons/ARVEX Beyond Games Logo(2).png`
-- `Icons/ARVEX Beyond Games Logo(3).png`
-- `Icons/White ARVEX Beyond Games Logo.png`
-- `Icons/arvex_light_transparent.png`
-
-This records owner-reported provenance only. It does not assert copyrightability,
-exclusive copyright, trademark clearance, or that every element is free of third-party
-rights.
-
-The owner confirms that the retained launcher variants are the default icons generated
-by Android Studio: `ic_launcher.webp` and `ic_launcher_round.webp` in the `mipmap-mdpi`,
-`mipmap-hdpi`, `mipmap-xhdpi`, `mipmap-xxhdpi`, and `mipmap-xxxhdpi` resource directories.
-The images include the Android robot.
-
-The official [Android brand guidelines](https://developer.android.com/distribute/marketing-tools/brand-guidelines)
-allow reproduction or modification of the Android robot under
-[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) with the prescribed
-attribution. The guidelines also state that Google retains the Android robot trademark,
-that users must not claim trademark rights in it, and that creatives using Android or
-Google marks require Android Brand Team review and approval.
-
-The [Android SDK License Agreement](https://developer.android.com/studio/terms)
-sections 3.4, 3.5, and 3.7 address SDK redistribution, separately licensed open-source
-components, and Google trademarks. Those terms do not identify a separate redistribution
-license for these exact generated icon files. The official
-[Android Studio templates documentation](https://developer.android.com/studio/projects/templates)
-describes templates that create code and non-code project files, but does not state
-redistribution terms for this icon output. The Android Studio version and exact template
-source used for these files are not recorded.
-
-Accordingly, the Android robot component has a documented CC BY 3.0 reuse path when its
-attribution conditions are met, but clearance for the complete generated launcher-icon
-composition is not established. No Android Brand Team approval is recorded, and the
-repository notice alone has not been verified as attribution accompanying the distributed
-icon. Do not represent the launcher images as fully cleared for redistribution until
-those issues are resolved or the icons are replaced with original ARVEX artwork.
 
 ## Candidate evidence (researched 2026-12-14)
 
@@ -90,6 +46,25 @@ those issues are resolved or the icons are replaced with original ARVEX artwork.
   images.
 - No API keys, tokens or vendor accounts are added to the app.
 
+## Launcher artwork closure
+
+- The launcher artwork is owner-provided AI-generated ARVEX branding. It was created
+  specifically for this project. The owner confirmation establishes project provenance only;
+  it does not establish exclusive copyright ownership or trademark clearance.
+- The launcher replacement replaces the Android Studio default
+  `ic_launcher.webp` and `ic_launcher_round.webp` resources across the density-specific mipmap
+  directories. The default Android adaptive foreground/background resources and their uncertain
+  composite artwork are not retained or represented as cleared.
+- Standard and round launcher variants are retained at mdpi, hdpi, xhdpi, xxhdpi and xxxhdpi.
+  Adaptive foreground and background resources are used for API 26 and newer, with the manifest
+  retaining `@mipmap/ic_launcher` and `@mipmap/ic_launcher_round`.
+- The existing foreground is a complex branded lockup, not a suitable monochrome glyph. No
+  automatic conversion was used. Themed-icon support is deferred until a purpose-built
+  monochrome ARVEX mark is supplied.
+- The Play Store launcher artwork is retained as owner-provided branded artwork in
+  `Android/app/src/main/ic_launcher-playstore.png`; it is not duplicated in the application
+  drawable resources.
+
 ## Outstanding
 
 - Owner decision on whether ARVEX counts as non-commercial under Supercell's policy; if yes, request
@@ -108,8 +83,8 @@ those issues are resolved or the icons are replaced with original ARVEX artwork.
   record table above stays empty on purpose.
 - **Runtime:** no artwork API, account, key or token was added. Adding a picture later still
   requires the per-asset record above before it can be bundled.
-- The Task 2.2B UI-review screenshots are excluded from public history. Their exclusion
-  does not establish licensing for the separately retained launcher assets.
+- Screenshots in `UI Reference Images/home-2.2b-review/` show launcher icons, which come from the
+  device, and the ARVEX fallback cards. They are review evidence and are not part of the app bundle.
 
 ## Outcome for Task 2.2C (implemented 2026-12-14)
 
